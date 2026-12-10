@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
-import { JSX, type ReactNode } from 'react';
+import { JSX, type PointerEvent, type ReactNode } from 'react';
 import styled from 'styled-components';
+import type { MobileViewerGestureHandlers } from '../../../hooks/useMobileViewerGestures';
 import { StageImageCloseButton, ViewerCard } from './MediaViewerStyles';
 import { MobileViewerActionBar } from './MobileViewerActionBar';
 import type { MobileViewerSheet } from './mediaViewerTypes';
@@ -11,7 +12,10 @@ type MediaViewerMobileProps = {
   onClose: () => void;
   chromeVisible: boolean;
   showCloseButton?: boolean;
-  gestureHandlers: Record<string, unknown>;
+  showReactButton: boolean;
+  gestureHandlers: MobileViewerGestureHandlers;
+  /** A mouse moving over the stage (a narrow desktop window, not a phone). */
+  onMouseActivity?: () => void;
   activeSheet: MobileViewerSheet;
   onOpenInfoSheet: () => void;
   onOpenCommentSheet: () => void;
@@ -22,14 +26,25 @@ export const MediaViewerMobile = ({
   onClose,
   chromeVisible,
   showCloseButton = true,
+  showReactButton,
   gestureHandlers,
+  onMouseActivity,
   activeSheet,
   onOpenInfoSheet,
   onOpenCommentSheet,
 }: MediaViewerMobileProps): JSX.Element => {
+  const handlePointerMove =
+    onMouseActivity != null
+      ? (e: PointerEvent<HTMLDivElement>): void => {
+          if (e.pointerType === 'mouse') {
+            onMouseActivity();
+          }
+        }
+      : undefined;
+
   return (
     <MobileLayout>
-      <MobileMediaStage {...gestureHandlers}>
+      <MobileMediaStage {...gestureHandlers} onPointerMove={handlePointerMove}>
         <ViewerCardMobile>{media}</ViewerCardMobile>
 
         <ChromeLayer $visible={chromeVisible}>
@@ -44,7 +59,7 @@ export const MediaViewerMobile = ({
           chromeVisible={chromeVisible}
           activeSheet={activeSheet}
           // TODO: inline reaction picker — React opens Comment sheet for now.
-          onReact={onOpenCommentSheet}
+          onReact={showReactButton ? onOpenCommentSheet : undefined}
           onComment={onOpenCommentSheet}
           onInfo={onOpenInfoSheet}
         />

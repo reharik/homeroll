@@ -41,12 +41,15 @@ const NoticeTitle = styled.p`
   margin: 0;
   font-size: 16px;
   font-weight: 500;
-  color: ${({ theme }) => theme.color.bodyText};
+  /* Paper white: the notice sits on the dark stage, where body text would vanish. */
+  color: ${({ theme }) => theme.color.body};
 `;
 
 const NoticeHint = styled.p`
   margin: 0;
   font-size: 14px;
   line-height: 1.5;
-  color: ${({ theme }) => theme.color.bodyTextSecondary};
+  /* Same paper white as the title, stepped back so the title still leads. */
+  color: ${({ theme }) => theme.color.body};
+  opacity: 0.72;
 `;

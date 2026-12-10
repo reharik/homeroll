@@ -1,5 +1,12 @@
 import { MediaItemStatus, MediaKind } from '@packages/contracts';
-import { useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from 'react';
 import styled, { css } from 'styled-components';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { useMediaViewerKeyboard } from '../../../hooks/useMediaViewerKeyboard';
@@ -8,7 +15,7 @@ import { MediaRenderer } from './MediaRenderer';
 import { MediaViewerDesktopNav } from './MediaViewerDesktopNav';
 import { MediaViewerMobile } from './MediaViewerMobile';
 import { MediaViewerSingle } from './MediaViewerSingle';
-import type { MobileViewerChrome, NavigateDirection } from './mediaViewerTypes';
+import type { MobileViewerChrome, NavigateDirection, VideoControlsLink } from './mediaViewerTypes';
 import { ZoomableImageViewport } from './ZoomableImageViewport';
 
 export type { NavigateDirection } from './mediaViewerTypes';
@@ -107,13 +114,41 @@ export const MediaViewer = ({
     onEscape: onEscape ?? onClose,
   });
 
+  // Mobile stage chrome (close button + action bar). On a photo a tap toggles the screen's
+  // `photoChromeVisible`, which outlives this per-item component: hide it and the next photo
+  // opens hidden too. On a playing video the player's controls are the only source of truth:
+  // the chrome mirrors what the player reports, and a tap outside the player asks the player
+  // to toggle. The photo setting is left untouched while a video is showing.
+  const playerDrivesChrome = isVideo(kind, mimeType) && status.equals(MediaItemStatus.ready);
+  const photoChromeVisible = mobileChrome?.photoChromeVisible ?? true;
+  const onTogglePhotoChrome = mobileChrome?.onTogglePhotoChrome;
+  const [videoControlsVisible, setVideoControlsVisible] = useState(true);
+  const toggleVideoControlsRef = useRef<((forceShow?: boolean) => void) | null>(null);
+  const videoControlsLink = useMemo<VideoControlsLink>(
+    () => ({ onVisibleChange: setVideoControlsVisible, toggleRef: toggleVideoControlsRef }),
+    [],
+  );
+  const chromeVisible = playerDrivesChrome ? videoControlsVisible : photoChromeVisible;
+
+  const handleToggleChrome = useCallback((): void => {
+    if (playerDrivesChrome) {
+      toggleVideoControlsRef.current?.();
+      return;
+    }
+    onTogglePhotoChrome?.();
+  }, [onTogglePhotoChrome, playerDrivesChrome]);
+
+  const handleStageMouseActivity = useCallback((): void => {
+    toggleVideoControlsRef.current?.(true);
+  }, []);
+
   const { gestureHandlers, cancelPendingTap } = useMobileViewerGestures({
-    enabled: mobileGesturesEnabled && !(mobileChrome?.sheetOpen ?? false),
+    enabled: mobileGesturesEnabled && (mobileChrome?.activeSheet ?? 'none') === 'none',
     canNavigate,
     zoomActive,
     onNavigate,
     onDismiss: onClose,
-    onToggleChrome: mobileChrome?.onToggleChrome ?? ((): void => undefined),
+    onToggleChrome: handleToggleChrome,
   });
 
   const media = (
@@ -139,12 +174,11 @@ export const MediaViewer = ({
           width={width}
           height={height}
           imageAlt={imageAlt}
+          videoControlsLink={mobileGesturesEnabled ? videoControlsLink : undefined}
         />
       </ZoomableImageViewport>
     </MediaChrome>
   );
-
-  const chromeVisible = mobileChrome?.visible ?? false;
 
   return (
     <ViewerRoot aria-label="Media viewer">
@@ -155,10 +189,12 @@ export const MediaViewer = ({
             onClose={onClose}
             chromeVisible={chromeVisible}
             showCloseButton={showCloseButton}
+            showReactButton={mobileChrome.showReactButton}
             gestureHandlers={gestureHandlers}
-            activeSheet={mobileChrome.activeSheet ?? 'none'}
-            onOpenInfoSheet={mobileChrome.onOpenInfoSheet ?? ((): void => undefined)}
-            onOpenCommentSheet={mobileChrome.onOpenCommentSheet ?? ((): void => undefined)}
+            onMouseActivity={playerDrivesChrome ? handleStageMouseActivity : undefined}
+            activeSheet={mobileChrome.activeSheet}
+            onOpenInfoSheet={mobileChrome.onOpenInfoSheet}
+            onOpenCommentSheet={mobileChrome.onOpenCommentSheet}
           />
         ) : !canNavigate ? (
           <MediaViewerSingle media={media} />

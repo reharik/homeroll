@@ -21,6 +21,12 @@ const isInteractiveTarget = (target: EventTarget | null): boolean => {
   );
 };
 
+// The video player's container (the vendored skin's root). A tap inside it is the player's
+// to handle: it toggles its own controls, and the stage chrome follows them. Swipes that
+// start there still navigate.
+const isInsideVideoPlayer = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest('[data-preset="video"]') != null;
+
 export type UseMobileViewerGesturesOptions = {
   enabled: boolean;
   canNavigate: boolean;
@@ -41,7 +47,8 @@ export type MobileViewerGestureHandlers = {
  * Mobile media stage gestures:
  * - swipe L/R → gallery (when not zoomed)
  * - swipe down → dismiss (when not zoomed)
- * - single tap → toggle chrome (deferred; pinch/double-tap unaffected)
+ * - single tap → toggle chrome (deferred; pinch/double-tap unaffected), except inside the
+ *   video player, which handles its own taps
  */
 export const useMobileViewerGestures = ({
   enabled,
@@ -132,7 +139,7 @@ export const useMobileViewerGestures = ({
         }
       }
 
-      if (moved > TAP_STALL_PX) {
+      if (moved > TAP_STALL_PX || isInsideVideoPlayer(e.target)) {
         return;
       }
 

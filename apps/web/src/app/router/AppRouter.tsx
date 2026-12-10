@@ -8,6 +8,7 @@ import { LoggedOutScreen } from '../../screens/LoggedOutScreen';
 import { MediaItemScreen } from '../../screens/MediaItemScreen';
 import { NotFoundScreen } from '../../screens/NotFoundScreen';
 import { PublicAccessScreen } from '../../screens/PublicAccessScreen';
+import { PublicAlbumScreen } from '../../screens/PublicAlbumScreen';
 import { PublicMediaItemScreen } from '../../screens/PublicMediaItemScreen';
 import { SharedAlbumsListScreen } from '../../screens/SharedAlbumsListScreen';
 import { PublicRouteShell } from '../PublicRouteShell';
@@ -16,6 +17,11 @@ import { RequireViewer } from '../RequireViewer';
 export const AppRouter = () => {
   return (
     <Routes>
+      {/*
+        Every public screen sits under PublicAccessScreen, which trades the link token for
+        the public-access cookie before rendering its child. A photo URL opened directly
+        therefore gets the same handshake as the album URL.
+      */}
       <Route
         path="/shared/:token"
         element={
@@ -23,15 +29,10 @@ export const AppRouter = () => {
             <PublicAccessScreen />
           </PublicRouteShell>
         }
-      />
-      <Route
-        path="/shared/:token/media/:mediaId"
-        element={
-          <PublicRouteShell>
-            <PublicMediaItemScreen />
-          </PublicRouteShell>
-        }
-      />
+      >
+        <Route index element={<PublicAlbumScreen />} />
+        <Route path="media/:mediaId" element={<PublicMediaItemScreen />} />
+      </Route>
       <Route path="/login" element={<LoggedOutScreen />} />
       <Route path="/signup" element={<LoggedOutScreen />} />
       <Route path="/forgot-password" element={<ForgotPasswordScreen />} />

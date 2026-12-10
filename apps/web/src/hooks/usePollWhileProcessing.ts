@@ -4,7 +4,7 @@ import { getMediaItemReadiness } from '../features/media/viewer/mediaItemReadine
 
 export const MEDIA_PROCESSING_POLL_MS = 3000;
 
-type PollableQuery = {
+export type PollableQuery = {
   startPolling: (pollInterval: number) => void;
   stopPolling: () => void;
 };

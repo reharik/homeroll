@@ -8,6 +8,7 @@ import { Button } from '../../../ui/Button';
 import { printLightboxMatte } from '../../../ui/Print';
 import { VideoSkin } from '../../../vendor/videojs/components/videojs/video/skin';
 import { MediaNotice } from './MediaNotice';
+import type { VideoControlsLink } from './mediaViewerTypes';
 
 export type VideoRendererProps = {
   id: string;
@@ -18,6 +19,8 @@ export type VideoRendererProps = {
   /** Display dimensions; reserve the aspect ratio before metadata arrives. */
   width?: number | null;
   height?: number | null;
+  /** Mobile viewer: keeps the stage chrome in step with the player's controls. */
+  controlsLink?: VideoControlsLink;
 };
 
 const FALLBACK_ASPECT = 16 / 9;
@@ -98,6 +101,32 @@ const ViewerHotkeys = () => {
 };
 
 /**
+ * Publishes the player's controls visibility to the viewer and lends it the player's own
+ * toggle, so the stage chrome shows, hides and idles out with the control bar. Unmounting
+ * (item change, load failure) reports visible: nothing is left to hide the chrome.
+ */
+const ControlsLink = ({ link }: { link: VideoControlsLink }) => {
+  const controlsVisible = usePlayer((state) => state.controlsVisible);
+  const toggleControls = usePlayer((state) => state.toggleControls);
+  const { onVisibleChange, toggleRef } = link;
+
+  useEffect(() => {
+    onVisibleChange(controlsVisible);
+  }, [controlsVisible, onVisibleChange]);
+
+  useEffect(() => {
+    toggleRef.current = toggleControls;
+    return () => {
+      toggleRef.current = null;
+    };
+  }, [toggleControls, toggleRef]);
+
+  useEffect(() => () => onVisibleChange(true), [onVisibleChange]);
+
+  return null;
+};
+
+/**
  * Video.js player (vendored default skin, see src/vendor/videojs/README.md) for a READY video.
  *
  * - Autoplays when it becomes the current item. `muted` because browsers block unmuted
@@ -111,7 +140,14 @@ const ViewerHotkeys = () => {
  * video left paused past it errors on its next Range request. "Try again" remounts
  * the player — a fresh redirect, a fresh URL — and resumes where it stopped.
  */
-export const VideoRenderer = ({ id, src, poster, width, height }: VideoRendererProps) => {
+export const VideoRenderer = ({
+  id,
+  src,
+  poster,
+  width,
+  height,
+  controlsLink,
+}: VideoRendererProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const resumeAtRef = useRef(0);
   const [failed, setFailed] = useState(false);
@@ -172,6 +208,7 @@ export const VideoRenderer = ({ id, src, poster, width, height }: VideoRendererP
           />
           <UnmuteControl />
           <ViewerHotkeys />
+          {controlsLink != null ? <ControlsLink link={controlsLink} /> : null}
         </VideoSkin>
       </VideoPlayer>
     </VideoFrame>
