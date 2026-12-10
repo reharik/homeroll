@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import smartEnum from '@reharik/eslint-plugin-smart-enum';
 import eslintConfigPrettier from 'eslint-config-prettier';
 import prettierPlugin from 'eslint-plugin-prettier';
 import { defineConfig } from 'eslint/config';
@@ -6,7 +7,6 @@ import globals from 'globals';
 import fs from 'node:fs';
 import path from 'node:path';
 import tseslint from 'typescript-eslint';
-import { photoappPlugin } from './plugin-photoapp/index.js';
 
 /**
  * Repo root, found by walking up from this file to the nearest directory holding
@@ -108,14 +108,14 @@ export const createBaseTypeScriptConfig = async (options = {}) => {
       plugins: {
         prettier: prettierPlugin,
         jest: jest.default,
-        '@photoapp': photoappPlugin,
+        'smart-enum': smartEnum,
         ...additionalPlugins,
       },
       rules: {
         ...commonTypeScriptRules,
         ...commonPrettierRules,
         ...jest.default.configs.recommended.rules,
-        '@photoapp/no-smart-enum-reference-equality': 'error',
+        'smart-enum/no-smart-enum-reference-equality': 'error',
         ...additionalRules,
       },
     },

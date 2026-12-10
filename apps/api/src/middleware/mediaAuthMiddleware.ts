@@ -30,7 +30,9 @@ export const build__MediaAuthMiddleware =
     }
     const viewerId = payload?.userId;
     const { mediaId, variant } = ctx.params as { mediaId: string; variant: string };
-    if (!viewerId && !payload?.token) ctx.throw(401);
+    if (!viewerId && !payload?.token) {
+      ctx.throw(401);
+    }
 
     const decision = await mediaGrantService.authorizeView({
       mediaId,

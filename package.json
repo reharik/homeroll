@@ -106,6 +106,7 @@
     "@nx/react": "21.4.1",
     "@nx/vite": "21.4.1",
     "@react-email/ui": "^6.9.0",
+    "@reharik/eslint-plugin-smart-enum": "^0.1.0",
     "@testing-library/jest-dom": "^6.8.0",
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^14.6.1",
