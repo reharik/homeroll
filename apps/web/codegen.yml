@@ -18,6 +18,7 @@ generates:
         UUID: string
         JSON: Record<string, unknown>
         SafeInt: number
+        EnumMetaValue: string | number | boolean
       maybeValue: 'T | undefined'
       avoidOptionals:
         field: false # nullable fields become optional `field?:`

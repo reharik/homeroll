@@ -34,6 +34,12 @@ export const build__MediaAuthMiddleware =
       ctx.throw(401);
     }
 
+    const variantEnum = MediaAssetKind.tryFromValue(variant);
+    if (!variantEnum || !variantEnum.viewable) {
+      ctx.status = 404;
+      return;
+    }
+
     const decision = await mediaGrantService.authorizeView({
       mediaId,
       viewerId,

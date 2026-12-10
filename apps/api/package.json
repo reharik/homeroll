@@ -66,7 +66,7 @@
     "@graphql-codegen/schema-ast": "^5.0.1",
     "@graphql-codegen/typescript": "^5.0.9",
     "@graphql-codegen/typescript-resolvers": "^5.0.1",
-    "@reharik/graphql-codegen-smart-enum-preset": "^0.4.0",
+    "@reharik/graphql-codegen-smart-enum-preset": "^0.5.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/jest": "^30.0.0",
     "@types/jsonwebtoken": "^9.0.10",

@@ -25,7 +25,7 @@ export const useMultiSelectGallery = <T extends { id: string; operations?: Opera
   const availableActions = useMemo(() => {
     return actions
       .filter((x) =>
-        selectedItems.some((y) => x.operation == null || y.operations?.includes(x.operation)),
+        selectedItems.every((y) => x.operation == null || y.operations?.includes(x.operation)),
       )
       .map((x) => ({ ...x, label: x.label ?? x.operation?.display ?? '' }));
   }, [actions, selectedItems]);
