@@ -12,9 +12,9 @@ type MediaAsset implements Node {
 }
 
 enum MediaAssetKind {
-  ORIGINAL
-  THUMBNAIL
-  DISPLAY
+  ORIGINAL @enumMeta(props: [{ name: "servable", value: "false" }])
+  THUMBNAIL @enumMeta(props: [{ name: "servable", value: "true" }])
+  DISPLAY @enumMeta(props: [{ name: "servable", value: "true" }])
 }
 
 enum MediaAssetStatus {

@@ -43,7 +43,11 @@ const inAppNotificationTypeInput = [
   'itemAdded',
   'replyPosted',
 ] as const;
-const mediaAssetKindInput = ['display', 'original', 'thumbnail'] as const;
+const mediaAssetKindInput = {
+  display: { servable: 'true' },
+  original: { servable: 'false' },
+  thumbnail: { servable: 'true' },
+} as const;
 const mediaAssetStatusInput = ['failed', 'pending', 'processing', 'ready'] as const;
 const mediaItemSortByInput = {
   createdAt: { column: 'created_at', table: 'media_item', nulls: 'first' },
