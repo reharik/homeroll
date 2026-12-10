@@ -20,6 +20,7 @@ generates:
         Date: Date
         JSON: Record<string, unknown>
         SafeInt: number
+        EnumMetaValue: string | number | boolean
       contextType: ../context/types#GraphQLContext
       useIndexSignature: true
       maybeValue: 'T | undefined'
