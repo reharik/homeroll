@@ -278,7 +278,7 @@ const FormError = styled.div`
   padding: ${({ theme }) => theme.spacing(1)};
 `;
 
-/** Ensures the floating calendar stacks above {@link MediaItemScreen} (z-index 100). */
+/** Ensures the floating calendar stacks above {@link MediaItemViewerScreen} (z-index 100). */
 const MediaDetailDatepickerPopperZ = createGlobalStyle`
   .media-detail-form-datepicker-popper.react-datepicker-popper {
     z-index: 200;

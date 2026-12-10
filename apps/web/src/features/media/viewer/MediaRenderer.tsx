@@ -3,6 +3,7 @@ import { FileText, Film, Image } from 'lucide-react';
 import { ImageRenderer } from './ImageRenderer';
 import { getMediaItemReadiness } from './mediaItemReadiness';
 import { MediaNotice } from './MediaNotice';
+import type { VideoControlsLink } from './mediaViewerTypes';
 import { VideoRenderer } from './VideoRenderer';
 
 export type MediaRendererProps = {
@@ -16,6 +17,7 @@ export type MediaRendererProps = {
   width?: number | null;
   height?: number | null;
   imageAlt: string;
+  videoControlsLink?: VideoControlsLink;
 };
 
 const isPhotoLike = (kind: MediaKind, mimeType: string): boolean => {
@@ -42,6 +44,7 @@ export const MediaRenderer = ({
   width,
   height,
   imageAlt,
+  videoControlsLink,
 }: MediaRendererProps) => {
   const isPhoto = isPhotoLike(kind, mimeType);
   const isVideo = !isPhoto && isVideoLike(kind, mimeType);
@@ -77,8 +80,7 @@ export const MediaRenderer = ({
   }
 
   if (isVideo) {
-    // Keyed by item so error/retry state never carries over between gallery items
-    // (the public screen doesn't key MediaViewer).
+    // Keyed by item so error/retry state never carries over between gallery items.
     return (
       <VideoRenderer
         key={id}
@@ -87,6 +89,7 @@ export const MediaRenderer = ({
         poster={posterUrl}
         width={width}
         height={height}
+        controlsLink={videoControlsLink}
       />
     );
   }

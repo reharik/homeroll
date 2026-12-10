@@ -1,36 +1,19 @@
 import { useFragment } from '@apollo/client/react';
 import { Operation } from '@packages/contracts';
-import { X } from 'lucide-react';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { MediaItemCommentCountFragmentDoc } from '../../graphql/generated/types';
-import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { BottomSheet } from '../../ui/BottomSheet';
-import { formatActivityDate } from '../../ui/dateDisplay';
 import type { MediaItemDetailVM } from '../../viewModels/';
 import { hasRailSubstantiveContent } from './detail/hasRailSubstantiveContent';
+import { MediaItemDetailPanelShell } from './detail/MediaItemDetailPanelShell';
 import { MediaItemDetailRailFields } from './detail/MediaItemDetailRailFields';
 import { MediaItemDetailRailReactions } from './detail/MediaItemDetailRailReactions';
-import {
-  CommentsSection,
-  ConversationMetadataZone,
-  DescriptiveMetadataZone,
-  DetailsPanelCloseButton,
-  MetadataPanelStack,
-  RailHeader,
-  SheetContentZone,
-} from './detail/mobileMetadataLayout';
+import { CommentsSection } from './detail/mobileMetadataLayout';
 
 import { CommentsForViewerMediaItemContainer } from './CommentsForViewerMediaItemContainer';
+import { buildPhotoDetailRows } from './detail/photoDetailRows';
 import { PhotoDetailsDisclosure } from './detail/PhotoDetailsDisclosure';
 import { MediaItemDetailForm } from './MediaItemDetailForm';
-import type { MobileViewerSheet } from './viewer/mediaViewerTypes';
-
-export type MediaItemDetailPanelHandle = {
-  /** Cancels an active edit, or runs {@link MediaItemDetailPanelProps.onDismissScreen} when not editing. */
-  handleCloseRequest: () => void;
-  /** Ends an active edit when a mobile sheet is dismissed (no navigation). */
-  handleSheetDismiss: () => void;
-};
+import type { MobileViewerSheet, ViewerDetailPanelHandle } from './viewer/mediaViewerTypes';
 
 export type MediaItemDetailPanelProps = {
   mediaItem: MediaItemDetailVM | undefined;
@@ -43,12 +26,7 @@ export type MediaItemDetailPanelProps = {
   onRequestOpenInfoSheet?: () => void;
 };
 
-const MOBILE_LAYOUT_MEDIA = '(max-width: 968px)';
-
-export const MediaItemDetailPanel = forwardRef<
-  MediaItemDetailPanelHandle,
-  MediaItemDetailPanelProps
->(
+export const MediaItemDetailPanel = forwardRef<ViewerDetailPanelHandle, MediaItemDetailPanelProps>(
   (
     {
       mediaItem,
@@ -62,7 +40,6 @@ export const MediaItemDetailPanel = forwardRef<
     ref,
   ) => {
     const [isEditingDetails, setIsEditingDetails] = useState(false);
-    const isMobileLayout = useMediaQuery(MOBILE_LAYOUT_MEDIA);
     const onEditingSessionChangeRef = useRef(onEditingSessionChange);
     onEditingSessionChangeRef.current = onEditingSessionChange;
 
@@ -122,15 +99,7 @@ export const MediaItemDetailPanel = forwardRef<
     const canEdit = mediaItem.operations.includes(Operation.editMediaItem);
     const canComment = mediaItem.operations.includes(Operation.comment);
 
-    const dateAdded = mediaItem.createdAt?.isValid
-      ? formatActivityDate(mediaItem.createdAt)
-      : undefined;
-    const photoDetailRows = [
-      mediaItem.originalFileName?.trim()
-        ? { label: 'File name', value: mediaItem.originalFileName.trim() }
-        : undefined,
-      dateAdded != null ? { label: 'Date added', value: dateAdded } : undefined,
-    ].filter((row) => row != null);
+    const photoDetailRows = buildPhotoDetailRows(mediaItem);
 
     const commentTotalCount = commentCountData?.comments?.totalCount;
     const expandPhotoDetailsByDefault =
@@ -190,53 +159,28 @@ export const MediaItemDetailPanel = forwardRef<
       </CommentsSection>
     );
 
-    if (isMobileLayout) {
-      return (
-        <>
-          <BottomSheet
-            open={activeMobileSheet === 'info'}
-            onClose={handleMobileSheetClose}
-            ariaLabel="Media Item information"
-          >
-            <SheetContentZone>
-              {railFields}
-              {photoDetails}
-            </SheetContentZone>
-          </BottomSheet>
-
-          <BottomSheet
-            open={activeMobileSheet === 'comment'}
-            onClose={handleMobileSheetClose}
-            ariaLabel="Comments"
-          >
-            <SheetContentZone>
-              {reactions}
-              {comments}
-            </SheetContentZone>
-          </BottomSheet>
-        </>
-      );
-    }
+    const conversation = (
+      <>
+        {reactions}
+        {comments}
+      </>
+    );
 
     return (
-      <MetadataPanelStack>
-        <DescriptiveMetadataZone>
-          <RailHeader>
-            <DetailsPanelCloseButton type="button" onClick={handleCloseRequest} aria-label="Close">
-              <X size={20} strokeWidth={2} aria-hidden />
-            </DetailsPanelCloseButton>
-          </RailHeader>
-
-          {railFields}
-
-          {photoDetails}
-        </DescriptiveMetadataZone>
-
-        <ConversationMetadataZone>
-          {reactions}
-          {comments}
-        </ConversationMetadataZone>
-      </MetadataPanelStack>
+      <MediaItemDetailPanelShell
+        activeMobileSheet={activeMobileSheet}
+        onCloseMobileSheet={handleMobileSheetClose}
+        onClose={handleCloseRequest}
+        infoSheetAriaLabel="Media Item information"
+        descriptive={
+          <>
+            {railFields}
+            {photoDetails}
+          </>
+        }
+        sheetConversation={conversation}
+        railConversation={conversation}
+      />
     );
   },
 );

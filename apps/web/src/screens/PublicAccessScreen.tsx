@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Outlet, useParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { BrandedLoading } from './public/BrandedLoading';
 import { PublicUnavailable } from './public/PublicUnavailable';
-import { PublicAlbumScreen } from './PublicAlbumScreen';
 
 type HandshakeStatus = 'pending' | 'success' | 'failure';
 
 const HANDSHAKE_MIN_DISPLAY_MS = 1000;
 
+/**
+ * Layout for every `/shared/:token/...` route. The API only answers public queries for a
+ * browser holding the public-access cookie, and the token handshake is what sets it — so it
+ * has to run whichever public URL is opened first, the album or a single photo. It stays
+ * mounted while she moves between the two, so the handshake runs once per visit.
+ */
 export const PublicAccessScreen = () => {
   const [status, setStatus] = useState<HandshakeStatus>('pending');
   const auth = useAuth();
@@ -44,7 +49,7 @@ export const PublicAccessScreen = () => {
   }
 
   if (status === 'success') {
-    return <PublicAlbumScreen />;
+    return <Outlet />;
   }
 
   return <BrandedLoading />;

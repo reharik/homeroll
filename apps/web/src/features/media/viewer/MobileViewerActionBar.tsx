@@ -7,7 +7,8 @@ import { viewerChromeVisibility } from './viewerChromeVisibility';
 type MobileViewerActionBarProps = {
   chromeVisible: boolean;
   activeSheet: MobileViewerSheet;
-  onReact: () => void;
+  /** Omitted for a viewer who cannot react: the button is not rendered. */
+  onReact?: () => void;
   onComment: () => void;
   onInfo: () => void;
 };
@@ -21,12 +22,14 @@ export const MobileViewerActionBar = ({
 }: MobileViewerActionBarProps) => {
   return (
     <ActionBarRoot $visible={chromeVisible}>
-      <ActionButton type="button" aria-label="React" aria-pressed={false} onClick={onReact}>
-        <ActionIcon aria-hidden="true">
-          <Heart size={22} strokeWidth={2} />
-        </ActionIcon>
-        <ActionLabel>React</ActionLabel>
-      </ActionButton>
+      {onReact != null ? (
+        <ActionButton type="button" aria-label="React" aria-pressed={false} onClick={onReact}>
+          <ActionIcon aria-hidden="true">
+            <Heart size={22} strokeWidth={2} />
+          </ActionIcon>
+          <ActionLabel>React</ActionLabel>
+        </ActionButton>
+      ) : null}
       <ActionButton
         type="button"
         aria-label="Comment"

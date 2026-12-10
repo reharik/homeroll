@@ -2,13 +2,14 @@ scalar DateTime
 scalar Date
 scalar JSON
 scalar SafeInt
+scalar EnumMetaValue
 
 """
 Optional metadata on enum values for SmartEnum / codegen (e.g. DB column names).
 """
 input EnumMetaPropInput {
   name: String!
-  value: String!
+  value: EnumMetaValue!
 }
 
 directive @enumMeta(
