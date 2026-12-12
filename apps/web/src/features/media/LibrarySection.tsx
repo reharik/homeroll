@@ -1,6 +1,6 @@
 import { useApolloClient, useQuery } from '@apollo/client/react';
 import { EntityType, Operation } from '@packages/contracts';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import {
   AddMediaItemsToAlbumDocument,
@@ -11,6 +11,7 @@ import {
 } from '../../graphql/generated/types';
 import { PagingState } from '../../hooks/getPaginatedQueryRenderState';
 import { useAppMutationState } from '../../hooks/useAppMutation';
+import { useDownloadMedia } from '../../hooks/useDownloadMedia';
 import { useInAppNotification } from '../../hooks/useInAppNotification';
 import { useMultiSelectGallery } from '../../hooks/useMultiSelectGallery';
 import { AppModal } from '../../ui/AppModal';
@@ -63,9 +64,25 @@ export const LibrarySection = ({ nodes, paging, reloadData }: LibrarySectionProp
     fetchPolicy: 'cache-first',
   });
 
+  const {
+    download,
+    isLoading: isDownloading,
+    error: downloadError,
+    clearError: clearDownloadError,
+  } = useDownloadMedia();
+
   const dismissToast = useCallback((): void => {
     setToastMessage(undefined);
   }, []);
+
+  // Download errors (e.g. over the bulk cap) surface in the same toast as the other
+  // selection actions' errors.
+  useEffect(() => {
+    if (downloadError != null) {
+      setToastMessage(downloadError);
+      clearDownloadError();
+    }
+  }, [downloadError, clearDownloadError]);
 
   const albumOptions = useMemo(
     () =>
@@ -86,17 +103,32 @@ export const LibrarySection = ({ nodes, paging, reloadData }: LibrarySectionProp
       onAction: () => setAddToAlbumOpen(true),
     },
     {
+      operation: Operation.download,
+      label: 'Download',
+      onAction: () => {
+        if (!isDownloading) {
+          void download(selectedItems);
+        }
+      },
+    },
+    {
       operation: Operation.deleteMediaItem,
       label: 'Delete from library',
       onAction: () => setDeleteMediaOpen(true),
     },
   ];
 
-  const { multiSelectProps, selectedIds, availableActions, clearSelection, selectionCount } =
-    useMultiSelectGallery({
-      nodes,
-      actions: selectableActions,
-    });
+  const {
+    multiSelectProps,
+    selectedIds,
+    selectedItems,
+    availableActions,
+    clearSelection,
+    selectionCount,
+  } = useMultiSelectGallery({
+    nodes,
+    actions: selectableActions,
+  });
 
   const submitDeleteMedia = async (): Promise<void> => {
     const result = await executeDelete(
@@ -156,6 +188,7 @@ export const LibrarySection = ({ nodes, paging, reloadData }: LibrarySectionProp
             count={selectionCount}
             onCancel={clearSelection}
             availableActions={availableActions}
+            isDownloading={isDownloading}
           />
         ) : null}
       </ToolbarSlot>

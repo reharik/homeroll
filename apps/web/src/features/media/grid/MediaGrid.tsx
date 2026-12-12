@@ -2,7 +2,7 @@ import { RefObject, useMemo, useRef, type ReactNode } from 'react';
 import styled from 'styled-components';
 import { PagingState } from '../../../hooks/getPaginatedQueryRenderState';
 import { useInfiniteScroll } from '../../../hooks/useInfiniteScroll';
-import type { GalleryActionItems } from '../../../hooks/useMultiSelectGallery';
+import { nodeHasOperation, type GalleryActionItems } from '../../../hooks/useMultiSelectGallery';
 import type { ViewableItemVM } from '../../../viewModels/';
 import { mediaGridColumnStyles, type MediaGridColumnCounts } from './gridColumns';
 import { GroupResult } from './groupBy/groupByStrategyTypes';
@@ -93,7 +93,7 @@ export const MediaGrid = <T extends ViewableItemVM>({
         const selectionId = item.id;
         const globalIndex = indexById.get(selectionId) ?? 0;
         const hasActions = selectableActions.some(
-          (action) => action.operation == null || item.operations?.includes(action.operation),
+          (action) => action.operation == null || nodeHasOperation(item, action.operation),
         );
         const mediaItem = getMediaItem(item);
         const isTrigger = selectionId === triggerId;

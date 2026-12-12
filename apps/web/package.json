@@ -21,6 +21,7 @@
     "@videojs/react": "10.0.1",
     "apollo-link-scalars": "^5.1.0",
     "case-anything": "^3.1.2",
+    "client-zip": "^2.6.0",
     "cn": "^0.4.0",
     "downshift": "^9.3.2",
     "graphql": "^16.13.1",

@@ -10,7 +10,7 @@ import { buildPhotoDetailRows } from './detail/photoDetailRows';
 import { PhotoDetailsDisclosure } from './detail/PhotoDetailsDisclosure';
 import { PublicMediaItemDetailRailReactions } from './detail/PublicMediaItemDetailRailReactions';
 import { PublicCommentsForMediaItemContainer } from './PublicCommentsForMediaItemContainer';
-import type { MobileViewerSheet } from './viewer/mediaViewerTypes';
+import type { MobileViewerSheet, ViewerDownload } from './viewer/mediaViewerTypes';
 
 export type PublicMediaItemDetailPanelProps = {
   mediaItem: PublicMediaItemSummaryVM;
@@ -22,6 +22,8 @@ export type PublicMediaItemDetailPanelProps = {
    * pinned offer bar on the screen instead.
    */
   offer?: { albumId: string; ownerName: string };
+  /** From the viewer screen's slot; public items never carry Operation.download today. */
+  download?: ViewerDownload;
 };
 
 export const PublicMediaItemDetailPanel = ({
@@ -30,6 +32,7 @@ export const PublicMediaItemDetailPanel = ({
   activeMobileSheet,
   onCloseMobileSheet,
   offer,
+  download,
 }: PublicMediaItemDetailPanelProps) => {
   const titleText = mediaItem.title?.trim();
   const heartCount =
@@ -70,6 +73,7 @@ export const PublicMediaItemDetailPanel = ({
       activeMobileSheet={activeMobileSheet}
       onCloseMobileSheet={onCloseMobileSheet}
       onClose={onDismissScreen}
+      download={download}
       infoSheetAriaLabel="Photo information"
       railLead={
         offer != null ? (

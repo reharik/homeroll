@@ -1,10 +1,17 @@
-import { MediaAssetKind, type MediaItemStatus, type MediaKind } from '@packages/contracts';
+import {
+  MediaAssetKind,
+  Operation,
+  type MediaItemStatus,
+  type MediaKind,
+} from '@packages/contracts';
 import type { DocumentNode } from 'graphql';
 import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { buildMediaItemUrl } from '../../../domain/formatters/mediaItemUrlBuilder';
+import { useDownloadMedia } from '../../../hooks/useDownloadMedia';
 import { usePollWhileProcessing, type PollableQuery } from '../../../hooks/usePollWhileProcessing';
+import { Toast } from '../../../ui/Toast';
 import { getGalleryNavigation } from '../../gallery/mediaItemGalleryNavigation';
 import { NeighborDisplayPrefetch } from '../../gallery/NeighborDisplayPrefetch';
 import { useNeighborDetailPrefetch } from '../../gallery/useNeighborDetailPrefetch';
@@ -14,6 +21,7 @@ import type {
   MobileViewerSheet,
   NavigateDirection,
   ViewerDetailPanelHandle,
+  ViewerDownload,
 } from './mediaViewerTypes';
 
 export type MediaItemLocationState = {
@@ -31,6 +39,11 @@ type ViewerScreenItem = {
   mimeType: string;
   width?: number | null;
   height?: number | null;
+  /** Download is offered only when this includes Operation.download (owner only). */
+  operations: Operation[];
+  /** Signed-in items only; a single-item download doesn't need them (the server names the file). */
+  originalFileName?: string;
+  sizeBytes?: number;
 };
 
 export type ViewerOffer = { albumId: string; ownerName: string };
@@ -47,6 +60,8 @@ export type ViewerDetailPanelSlotProps<TItem> = {
   onRequestOpenInfoSheet: () => void;
   /** Set when the signup offer is showing; the desktop rail carries its card. */
   offer: ViewerOffer | undefined;
+  /** Set only when the item allows download; the desktop rail shows its button. */
+  download: ViewerDownload | undefined;
 };
 
 export type MediaItemViewerScreenProps<TItem extends ViewerScreenItem> = {
@@ -100,6 +115,32 @@ export const MediaItemViewerScreen = <TItem extends ViewerScreenItem>({
   const galleryIds = (location.state as MediaItemLocationState | undefined)?.mediaGalleryIds;
 
   usePollWhileProcessing(detail.query, mediaItem?.status);
+
+  // Derived here, from the item itself, so both routes get it without a per-route prop:
+  // only the owner's items carry Operation.download (never public ones).
+  const {
+    download: downloadItems,
+    isLoading: isDownloading,
+    error: downloadError,
+    clearError: clearDownloadError,
+  } = useDownloadMedia();
+  const viewerDownload: ViewerDownload | undefined =
+    mediaItem?.operations.includes(Operation.download) === true
+      ? {
+          onDownload: () => {
+            if (!isDownloading) {
+              void downloadItems([
+                {
+                  id: mediaItem.id,
+                  originalFileName: mediaItem.originalFileName ?? '',
+                  sizeBytes: mediaItem.sizeBytes ?? 0,
+                },
+              ]);
+            }
+          },
+          isPreparing: isDownloading,
+        }
+      : undefined;
 
   /** Mirrors the detail panel's editing state so gallery navigation can respect it. */
   const [isEditingDetails, setIsEditingDetails] = useState(false);
@@ -212,6 +253,10 @@ export const MediaItemViewerScreen = <TItem extends ViewerScreenItem>({
 
   return (
     <Container>
+      {/* Same Toast the library and album selection bars use for download errors. */}
+      {downloadError != null ? (
+        <Toast message={downloadError} onDismiss={clearDownloadError} />
+      ) : null}
       {neighborPrefetch}
       <LayoutInner>
         <ViewerColumn $offerBar={offer != null}>
@@ -239,6 +284,7 @@ export const MediaItemViewerScreen = <TItem extends ViewerScreenItem>({
               photoChromeVisible: isPhotoChromeVisible,
               onTogglePhotoChrome: handleTogglePhotoChrome,
               showReactButton: canReact,
+              download: viewerDownload,
             }}
           />
         </ViewerColumn>
@@ -252,6 +298,7 @@ export const MediaItemViewerScreen = <TItem extends ViewerScreenItem>({
           onCloseMobileSheet: handleCloseMobileSheet,
           onRequestOpenInfoSheet: handleOpenInfoSheet,
           offer,
+          download: viewerDownload,
         })}
       </LayoutInner>
       {/* Mobile offer: pinned under the stage, which is shortened to end above it. The bar

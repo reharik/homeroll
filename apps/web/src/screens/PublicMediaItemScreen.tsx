@@ -66,6 +66,7 @@ export const PublicMediaItemScreen = () => {
           activeMobileSheet={slot.activeMobileSheet}
           onCloseMobileSheet={slot.onCloseMobileSheet}
           offer={slot.offer}
+          download={slot.download}
         />
       )}
     />

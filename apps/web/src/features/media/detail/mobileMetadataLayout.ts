@@ -72,8 +72,9 @@ export const ConversationMetadataZone = styled.div`
 export const RailHeader = styled.div`
   display: flex;
   flex-direction: row;
-  align-items: flex-start;
+  align-items: center;
   justify-content: flex-end;
+  gap: ${({ theme }) => theme.spacing(1)};
 `;
 
 export const DetailsPanelCloseButton = styled.button`
