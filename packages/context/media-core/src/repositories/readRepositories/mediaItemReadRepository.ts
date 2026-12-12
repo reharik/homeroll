@@ -38,13 +38,19 @@ export const build__MediaItemReadRepository = ({
   }: {
     mediaItemId: EntityId;
   }): Promise<DBMediaItemRow | undefined> => {
-    const row = await uow
-      .db()<DBMediaItemRow>('mediaItem')
-      .where({ id: mediaItemId })
-      .first<DBMediaItemRow>(...DBmediaItemRowFields);
-
-    return row;
+    const mediaItem = await withEnumRevival(
+      uow
+        .db()<DBMediaItemRow>('mediaItem')
+        .where({ id: mediaItemId })
+        .first<DBMediaItemRow>(...DBmediaItemRowFields),
+      {
+        kind: MediaKind,
+        status: MediaItemStatus,
+      },
+    );
+    return mediaItem;
   },
+
   getForViewer: async ({
     mediaItemId,
     viewerId,

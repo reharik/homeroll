@@ -8,7 +8,7 @@ export const requireAuth = (controller?: (ctx: Context) => Promise<Context>) => 
   if (controller) {
     // Used as a wrapper for controller functions
     return async (ctx: Context) => {
-      if (!ctx.isLoggedIn) {
+      if (!ctx.state.isLoggedIn) {
         ctx.status = 401;
         ctx.body = { error: 'Authentication required' };
         return;
@@ -20,7 +20,7 @@ export const requireAuth = (controller?: (ctx: Context) => Promise<Context>) => 
 
   // Used as middleware
   return async (ctx: Context, next: () => Promise<void>) => {
-    if (!ctx.isLoggedIn) {
+    if (!ctx.state.isLoggedIn) {
       ctx.status = 401;
       ctx.body = { error: 'Authentication required' };
       return;

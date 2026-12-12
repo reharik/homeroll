@@ -88,6 +88,14 @@ export const createIntegrationTestMediaStorage = (): IntegrationTestMediaStorage
     return `https://integration-test.invalid/object?key=${encodeURIComponent(input.storageKey)}`;
   };
 
+  const getObjectDownloadUrl = async (input: {
+    storageKey: string;
+    fileName: string;
+    expiresInSeconds?: number;
+  }): Promise<string> => {
+    return `https://integration-test.invalid/object?key=${encodeURIComponent(input.storageKey)}`;
+  };
+
   const getObjectStream = async (
     storageKey: string,
   ): Promise<MediaStorageStreamResult | undefined> => {
@@ -121,6 +129,7 @@ export const createIntegrationTestMediaStorage = (): IntegrationTestMediaStorage
     getObjectMetadata,
     verifyExistence,
     getObjectAccessUrl,
+    getObjectDownloadUrl,
     getObjectStream,
     getObjectBuffer,
   };

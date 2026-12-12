@@ -1,5 +1,4 @@
 import Router from '@koa/router';
-import type { AuthController } from '../controllers/authController.js';
 import { requireAuth } from '../middleware/routeGuards';
 import type { TokenHandshakeMiddleware } from '../middleware/tokenHandshakeMiddleware.js';
 import { invoke } from './invoker.js';
@@ -8,7 +7,6 @@ import { invoke } from './invoker.js';
 export interface AuthRouter extends Router {}
 
 type AuthRouterDeps = {
-  authController: AuthController;
   tokenHandshakeMiddleware: TokenHandshakeMiddleware;
 };
 

@@ -175,6 +175,13 @@ const contractErrorInput = {
     area: ErrorArea.mediaItem,
     retryable: false,
   },
+  MediaItemDownloadNotAvailable: {
+    code: 'MEDIA_ITEM_DOWNLOAD_NOT_AVAILABLE',
+    display: 'Media item not available for download',
+    category: ErrorCategory.domain,
+    area: ErrorArea.mediaItem,
+    retryable: false,
+  },
   MediaItemsNotFound: {
     code: 'MEDIA_ITEMS_NOT_FOUND',
     display: 'Media items not found',
