@@ -90,7 +90,7 @@ export const createIntegrationTestMediaStorage = (): IntegrationTestMediaStorage
 
   const getObjectDownloadUrl = async (input: {
     storageKey: string;
-    fileName: string;
+    attachmentProperties: { ResponseContentDisposition: string; ResponseContentType: string };
     expiresInSeconds?: number;
   }): Promise<string> => {
     return `https://integration-test.invalid/object?key=${encodeURIComponent(input.storageKey)}`;

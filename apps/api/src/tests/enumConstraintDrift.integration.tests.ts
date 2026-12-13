@@ -100,9 +100,6 @@ const REGISTRY: RegistryEntry[] = [
     kind: 'constraint',
     enums: [{ name: 'Operation', enum: Operation }],
     mode: 'subset',
-    staleLiterals: {
-      VIEW: 'Operation has no `view` member; nothing can write it, so the constraint merely permits an unreachable value. Benign (permissive, not restrictive) and pre-existing — recorded here rather than fixed, because dropping it is a migration of its own.',
-    },
     why: 'A deliberately narrow allowlist: grants may only carry download/comment (see UserAuthorization.create), not every Operation.',
   },
   {
@@ -111,9 +108,6 @@ const REGISTRY: RegistryEntry[] = [
     kind: 'constraint',
     enums: [{ name: 'Operation', enum: Operation }],
     mode: 'subset',
-    staleLiterals: {
-      VIEW: 'Same stale literal as access_grant_operations_check; `grant` is the superseded legacy table.',
-    },
     why: 'Legacy `grant` table, superseded by access_grant. Registered so it cannot drift unnoticed while it still exists.',
   },
   {
