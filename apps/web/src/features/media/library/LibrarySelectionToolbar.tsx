@@ -11,6 +11,8 @@ type LibrarySelectionToolbarProps = {
   count: number;
   onCancel: () => void;
   availableActions: GalleryActionItems[];
+  /** While true the Download button / menu item reads "Preparing…". */
+  isDownloading?: boolean;
 };
 
 /** Toolbar row: spacing(1.5) vertical padding ×2 + 32px icon/button row = 56px. */
@@ -25,7 +27,9 @@ export const LibrarySelectionToolbar = ({
   count,
   onCancel,
   availableActions,
+  isDownloading = false,
 }: LibrarySelectionToolbarProps) => {
+  const downloadLabel = isDownloading ? 'Preparing…' : 'Download';
   const [overflowOpen, setOverflowOpen] = useState(false);
   const overflowTriggerRef = useRef<HTMLButtonElement>(null);
   const overflowMenuRef = useRef<HTMLDivElement>(null);
@@ -34,6 +38,9 @@ export const LibrarySelectionToolbar = ({
   const shareAction = findAction(availableActions, 'Share');
   const addToAlbumAction = findAction(availableActions, 'Add to album');
   const deleteAction = findAction(availableActions, 'Delete from library');
+  // Small screens: single-item download only (no zip on phones).
+  const downloadAction =
+    isMobileToolbar && count !== 1 ? undefined : findAction(availableActions, 'Download');
   const label = isMobileToolbar
     ? count === 1
       ? '1 selected'
@@ -83,6 +90,11 @@ export const LibrarySelectionToolbar = ({
               Add to album
             </Button>
           ) : null}
+          {!isMobileToolbar && downloadAction ? (
+            <Button type="button" variant="ghost" size="small" onClick={downloadAction.onAction}>
+              {downloadLabel}
+            </Button>
+          ) : null}
           {!isMobileToolbar ? (
             <GhostIconButton type="button" aria-label="Favorite" disabled>
               <Heart size={18} strokeWidth={2} aria-hidden />
@@ -116,6 +128,18 @@ export const LibrarySelectionToolbar = ({
                     }}
                   >
                     Add to album
+                  </OverflowMenuItem>
+                ) : null}
+                {isMobileToolbar && downloadAction ? (
+                  <OverflowMenuItem
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOverflowOpen(false);
+                      downloadAction.onAction();
+                    }}
+                  >
+                    {downloadLabel}
                   </OverflowMenuItem>
                 ) : null}
                 {isMobileToolbar ? (

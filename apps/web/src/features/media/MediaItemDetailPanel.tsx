@@ -13,7 +13,11 @@ import { CommentsForViewerMediaItemContainer } from './CommentsForViewerMediaIte
 import { buildPhotoDetailRows } from './detail/photoDetailRows';
 import { PhotoDetailsDisclosure } from './detail/PhotoDetailsDisclosure';
 import { MediaItemDetailForm } from './MediaItemDetailForm';
-import type { MobileViewerSheet, ViewerDetailPanelHandle } from './viewer/mediaViewerTypes';
+import type {
+  MobileViewerSheet,
+  ViewerDetailPanelHandle,
+  ViewerDownload,
+} from './viewer/mediaViewerTypes';
 
 export type MediaItemDetailPanelProps = {
   mediaItem: MediaItemDetailVM | undefined;
@@ -24,6 +28,8 @@ export type MediaItemDetailPanelProps = {
   activeMobileSheet?: MobileViewerSheet;
   onCloseMobileSheet?: () => void;
   onRequestOpenInfoSheet?: () => void;
+  /** From the viewer screen's slot; set only when the item allows download. */
+  download?: ViewerDownload;
 };
 
 export const MediaItemDetailPanel = forwardRef<ViewerDetailPanelHandle, MediaItemDetailPanelProps>(
@@ -36,6 +42,7 @@ export const MediaItemDetailPanel = forwardRef<ViewerDetailPanelHandle, MediaIte
       activeMobileSheet = 'none',
       onCloseMobileSheet,
       onRequestOpenInfoSheet,
+      download,
     },
     ref,
   ) => {
@@ -171,6 +178,7 @@ export const MediaItemDetailPanel = forwardRef<ViewerDetailPanelHandle, MediaIte
         activeMobileSheet={activeMobileSheet}
         onCloseMobileSheet={handleMobileSheetClose}
         onClose={handleCloseRequest}
+        download={download}
         infoSheetAriaLabel="Media Item information"
         descriptive={
           <>

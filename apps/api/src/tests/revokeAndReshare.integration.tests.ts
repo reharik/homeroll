@@ -377,7 +377,7 @@ describe('revoked authorizations and re-sharing (integration)', () => {
         mediaItemId,
         grantedToUser,
         grantedBy: TEST_VIEWER_1_ID,
-        operations: ['VIEW'],
+        operations: ['DOWNLOAD'],
         kind: 'USER',
         origin: 'OWNER',
         revokedAt,

@@ -8,6 +8,7 @@ fragment MediaItemSummary on MediaItem {
   height
   durationMs
   originalFileName
+  sizeBytes
   createdAt
   description
   takenAt

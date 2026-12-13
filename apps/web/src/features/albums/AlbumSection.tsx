@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { PagingState } from '../../hooks/getPaginatedQueryRenderState';
 import { UseAppMutationStateResult } from '../../hooks/useAppMutation';
+import { useDownloadMedia } from '../../hooks/useDownloadMedia';
 import { useInAppNotification } from '../../hooks/useInAppNotification';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useMultiSelectGallery } from '../../hooks/useMultiSelectGallery';
@@ -85,6 +86,21 @@ export const AlbumSection = ({
   const dismissAlbumToast = useCallback((): void => {
     setToastMessage(undefined);
   }, []);
+  const {
+    download,
+    isLoading: isDownloading,
+    error: downloadError,
+    clearError: clearDownloadError,
+  } = useDownloadMedia();
+
+  // Download errors (e.g. over the bulk cap) surface in the album toast, like the
+  // share modal's errors.
+  useEffect(() => {
+    if (downloadError != null) {
+      setToastMessage(downloadError);
+      clearDownloadError();
+    }
+  }, [downloadError, clearDownloadError]);
 
   const selectableActions = [
     {
@@ -92,12 +108,28 @@ export const AlbumSection = ({
       label: 'Remove from album',
       onAction: () => removeAlbumItemState.setRemoveItemOpen(true),
     },
+    {
+      // Read from each album item's mediaItem.operations (see useMultiSelectGallery).
+      operation: Operation.download,
+      label: 'Download',
+      onAction: () => {
+        if (!isDownloading) {
+          void download(selectedItems.map((item) => item.mediaItem));
+        }
+      },
+    },
   ];
-  const { multiSelectProps, selectedIds, availableActions, clearSelection, selectionCount } =
-    useMultiSelectGallery({
-      nodes: albumItems,
-      actions: selectableActions,
-    });
+  const {
+    multiSelectProps,
+    selectedIds,
+    selectedItems,
+    availableActions,
+    clearSelection,
+    selectionCount,
+  } = useMultiSelectGallery({
+    nodes: albumItems,
+    actions: selectableActions,
+  });
 
   const isMobileAlbum = useMediaQuery('(max-width: 768px)');
 
@@ -203,6 +235,7 @@ export const AlbumSection = ({
         selectionCount={selectionCount}
         onClearSelection={clearSelection}
         selectionActions={availableActions}
+        isDownloading={isDownloading}
         count={totalCount}
         album={album}
         metaCompact={metaCompact}

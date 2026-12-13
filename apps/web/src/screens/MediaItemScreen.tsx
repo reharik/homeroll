@@ -63,6 +63,7 @@ export const MediaItemScreen = () => {
             activeMobileSheet={slot.activeMobileSheet}
             onCloseMobileSheet={slot.onCloseMobileSheet}
             onRequestOpenInfoSheet={slot.onRequestOpenInfoSheet}
+            download={slot.download}
           />
         )}
       />

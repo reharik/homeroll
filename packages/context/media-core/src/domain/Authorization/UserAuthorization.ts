@@ -44,10 +44,8 @@ export class UserAuthorization extends DomainEntity<UserAuthorizationRecord> {
       updatedAt: new Date(),
       createdBy: actorId,
       updatedBy: actorId,
-      //TODO:  FOR NOW WE ARE JUST GRANTING ALL PERMISSIONS
-      // WE WILL EVENTUALLY ADD PERMS INTO THE FORM
-
-      operations: [Operation.download, Operation.comment],
+      //TODO: EVENTUALLY ADD PERMS INTO THE FORM
+      operations: [Operation.comment],
       grantedToUser: input.grantedToUser,
       grantedBy: actorId,
       label: input.label,

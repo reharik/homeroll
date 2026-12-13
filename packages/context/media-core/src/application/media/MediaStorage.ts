@@ -56,6 +56,11 @@ export interface MediaStorage {
   getObjectMetadata(storageKey: string): Promise<MediaStorageObjectMetadata | undefined>;
   verifyExistence(storageKey: string): Promise<boolean>;
   getObjectAccessUrl(input: { storageKey: string; expiresInSeconds?: number }): Promise<string>;
+  getObjectDownloadUrl(input: {
+    storageKey: string;
+    attachmentProperties: { ResponseContentDisposition: string; ResponseContentType: string };
+    expiresInSeconds?: number;
+  }): Promise<string>;
   getObjectStream(storageKey: string): Promise<MediaStorageStreamResult | undefined>;
   getObjectBuffer(storageKey: string, maxBytes: number): Promise<Buffer | undefined>;
 }

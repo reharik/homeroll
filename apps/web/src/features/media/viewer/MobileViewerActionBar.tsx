@@ -1,4 +1,4 @@
-import { Heart, Info, MessageCircle } from 'lucide-react';
+import { Download, Heart, Info, MessageCircle } from 'lucide-react';
 import styled from 'styled-components';
 
 import type { MobileViewerSheet } from './mediaViewerTypes';
@@ -11,6 +11,10 @@ type MobileViewerActionBarProps = {
   onReact?: () => void;
   onComment: () => void;
   onInfo: () => void;
+  /** Omitted for a viewer who cannot download this item: the button is not rendered. */
+  onDownload?: () => void;
+  /** While true the Download button reads "Preparing…". */
+  isDownloadPreparing?: boolean;
 };
 
 export const MobileViewerActionBar = ({
@@ -19,6 +23,8 @@ export const MobileViewerActionBar = ({
   onReact,
   onComment,
   onInfo,
+  onDownload,
+  isDownloadPreparing = false,
 }: MobileViewerActionBarProps) => {
   return (
     <ActionBarRoot $visible={chromeVisible}>
@@ -52,6 +58,14 @@ export const MobileViewerActionBar = ({
         </ActionIcon>
         <ActionLabel>Info</ActionLabel>
       </ActionButton>
+      {onDownload != null ? (
+        <ActionButton type="button" aria-label="Download" onClick={onDownload}>
+          <ActionIcon aria-hidden="true">
+            <Download size={22} strokeWidth={2} />
+          </ActionIcon>
+          <ActionLabel>{isDownloadPreparing ? 'Preparing…' : 'Download'}</ActionLabel>
+        </ActionButton>
+      ) : null}
     </ActionBarRoot>
   );
 };

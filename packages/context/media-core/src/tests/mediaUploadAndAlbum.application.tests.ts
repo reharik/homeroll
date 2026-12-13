@@ -124,6 +124,8 @@ const createTrackingMediaStorage = (
     verifyExistence: async (storageKey: string) => objects.has(storageKey),
     getObjectAccessUrl: async ({ storageKey }) =>
       `${serverUrl}/api/media/objects/${encodeURIComponent(storageKey)}`,
+    getObjectDownloadUrl: async ({ storageKey }) =>
+      `${serverUrl}/api/media/objects/${encodeURIComponent(storageKey)}`,
     getObjectStream: async (storageKey: string) => {
       const object = objects.get(storageKey);
       if (!object) {

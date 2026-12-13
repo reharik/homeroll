@@ -195,6 +195,7 @@ export const MediaViewer = ({
             activeSheet={mobileChrome.activeSheet}
             onOpenInfoSheet={mobileChrome.onOpenInfoSheet}
             onOpenCommentSheet={mobileChrome.onOpenCommentSheet}
+            download={mobileChrome.download}
           />
         ) : !canNavigate ? (
           <MediaViewerSingle media={media} />

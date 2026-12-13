@@ -1,4 +1,4 @@
-import type { PutObjectCommandInput } from '@aws-sdk/client-s3';
+import type { GetObjectCommandInput, PutObjectCommandInput } from '@aws-sdk/client-s3';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -185,15 +185,18 @@ export const build__MediaStorage = ({ config }: MediaStorageDeps): MediaStorage 
     return metadata != undefined;
   };
 
-  const getObjectAccessUrl = async (input: {
+  const preSign = async (input: {
     storageKey: string;
     expiresInSeconds?: number;
+    attachmentProperties?: { ResponseContentDisposition: string; ResponseContentType: string };
   }): Promise<string> => {
-    const command = new GetObjectCommand({
+    const commandParams: GetObjectCommandInput = {
       Bucket: s3Bucket,
       Key: input.storageKey,
-    });
+      ...input.attachmentProperties,
+    };
 
+    const command = new GetObjectCommand(commandParams);
     const expiresIn = input.expiresInSeconds ?? s3DownloadUrlTtlSeconds;
     const bucketMs = s3DownloadUrlSigningBucketSeconds * 1000;
     const bucketStartMs = Math.floor(Date.now() / bucketMs) * bucketMs;
@@ -206,6 +209,21 @@ export const build__MediaStorage = ({ config }: MediaStorageDeps): MediaStorage 
       expiresIn,
       signingDate: new Date(bucketStartMs),
     });
+  };
+
+  const getObjectAccessUrl = async (input: {
+    storageKey: string;
+    expiresInSeconds?: number;
+  }): Promise<string> => {
+    return preSign({ ...input });
+  };
+
+  const getObjectDownloadUrl = async (input: {
+    storageKey: string;
+    attachmentProperties: { ResponseContentDisposition: string; ResponseContentType: string };
+    expiresInSeconds?: number;
+  }): Promise<string> => {
+    return preSign({ ...input });
   };
 
   const getObjectStream = async (
@@ -276,6 +294,7 @@ export const build__MediaStorage = ({ config }: MediaStorageDeps): MediaStorage 
     getObjectMetadata,
     verifyExistence,
     getObjectAccessUrl,
+    getObjectDownloadUrl,
     getObjectStream,
     getObjectBuffer,
   };

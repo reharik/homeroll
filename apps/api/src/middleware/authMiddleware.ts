@@ -54,7 +54,7 @@ export const build__OptionalAuthMiddleware =
   ({ tokenVerifier, tokenAccessReadService }: OptionalAuthMiddlewareDeps): AuthMiddleware =>
   async (ctx: Context, next: Next) => {
     const token = ctx.cookies.get('token');
-    ctx.isLoggedIn = false;
+    ctx.state.isLoggedIn = false;
 
     if (token) {
       const user = await tokenVerifier.verifyJWTToken(token);

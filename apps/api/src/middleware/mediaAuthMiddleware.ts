@@ -34,6 +34,12 @@ export const build__MediaAuthMiddleware =
       ctx.throw(401);
     }
 
+    const variantEnum = MediaAssetKind.tryFromKey(variant);
+    if (!variantEnum || !variantEnum.viewable) {
+      ctx.status = 404;
+      return;
+    }
+
     const decision = await mediaGrantService.authorizeView({
       mediaId,
       viewerId,
@@ -54,7 +60,7 @@ export const build__MediaAuthMiddleware =
       }
     }
 
-    const s3Url = buildMediaAssetStorageKey(decision.value, MediaAssetKind.fromKey(variant));
+    const s3Url = buildMediaAssetStorageKey(decision.value, variantEnum);
     ctx.state.authorizedMediaPath = s3Url;
     await next();
   };

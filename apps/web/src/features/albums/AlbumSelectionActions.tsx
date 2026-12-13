@@ -8,6 +8,8 @@ type AlbumSelectionActionsProps = {
   selectionCount: number;
   onClearSelection: () => void;
   selectionActions: GalleryActionItems[];
+  /** While true the Download button reads "Preparing…". */
+  isDownloading?: boolean;
 };
 
 const MOBILE_ACTIONS_MEDIA = `(max-width: ${MaxWidthBreakpoint.Mobile}px)`;
@@ -19,9 +21,14 @@ export const AlbumSelectionActions = ({
   selectionCount,
   onClearSelection,
   selectionActions,
+  isDownloading = false,
 }: AlbumSelectionActionsProps) => {
+  const downloadLabel = isDownloading ? 'Preparing…' : 'Download';
   const isMobileActions = useMediaQuery(MOBILE_ACTIONS_MEDIA);
   const removeAction = findAction(selectionActions, 'Remove from album');
+  // Small screens: single-item download only (no zip on phones).
+  const downloadAction =
+    isMobileActions && selectionCount !== 1 ? undefined : findAction(selectionActions, 'Download');
 
   const selectionLabel = isMobileActions
     ? selectionCount === 1
@@ -51,6 +58,17 @@ export const AlbumSelectionActions = ({
             Remove from album
           </Button>
         ) : null}
+        {downloadAction ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="small"
+            fullWidth
+            onClick={downloadAction.onAction}
+          >
+            {downloadLabel}
+          </Button>
+        ) : null}
       </MobileRoot>
     );
   }
@@ -62,6 +80,11 @@ export const AlbumSelectionActions = ({
         {removeAction ? (
           <Button type="button" variant="secondary" size="small" onClick={removeAction.onAction}>
             Remove from album
+          </Button>
+        ) : null}
+        {downloadAction ? (
+          <Button type="button" variant="secondary" size="small" onClick={downloadAction.onAction}>
+            {downloadLabel}
           </Button>
         ) : null}
         <CancelButton type="button" onClick={onClearSelection} aria-label="Clear selection">

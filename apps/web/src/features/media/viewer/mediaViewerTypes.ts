@@ -12,6 +12,16 @@ export type ViewerDetailPanelHandle = {
   handleSheetDismiss: () => void;
 };
 
+/**
+ * The viewer's Download action. The screen sets it only when the item's operations include
+ * Operation.download; everything below renders it as given.
+ */
+export type ViewerDownload = {
+  onDownload: () => void;
+  /** True while the download hook is working: the button reads "Preparing…". */
+  isPreparing: boolean;
+};
+
 /** Mobile layout: the stage's action bar and the bottom sheets it opens. */
 export type MobileViewerChrome = {
   /**
@@ -25,6 +35,8 @@ export type MobileViewerChrome = {
   activeSheet: MobileViewerSheet;
   /** When false, the action bar has no React button (a viewer who cannot react). */
   showReactButton: boolean;
+  /** Unset when the viewer cannot download this item: the action bar has no Download button. */
+  download: ViewerDownload | undefined;
 };
 
 /**

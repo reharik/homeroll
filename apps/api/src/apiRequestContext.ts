@@ -1,6 +1,7 @@
 // src/di/apiRequestContext.ts
 import { ScopeRoot } from 'ioc-manifest';
 import { AuthController } from './controllers/authController';
+import { MediaDownloadController } from './controllers/mediaDownloadController';
 import { LogContext } from './types/logContext';
 
 /**
@@ -16,14 +17,18 @@ import { LogContext } from './types/logContext';
  */
 export interface ApiRequestContext {
   authController: AuthController;
+  mediaDownloadController: MediaDownloadController;
 }
 
 type ApiRequestContextDeps = {
   authController: AuthController;
+  mediaDownloadController: MediaDownloadController;
 };
 
 export const build__ApiRequestContext = ({
   authController,
+  mediaDownloadController,
 }: ApiRequestContextDeps): ScopeRoot<ApiRequestContext, { logContext: LogContext }> => ({
   authController,
+  mediaDownloadController,
 });

@@ -42,6 +42,8 @@ type AlbumSectionMetadataProps = {
   selectionCount?: number;
   onClearSelection?: () => void;
   selectionActions?: GalleryActionItems[];
+  /** Passed to the selection bar: its Download button reads "Preparing…" while true. */
+  isDownloading?: boolean;
 };
 
 export type MinimalAlbumSummaryVM = {
@@ -107,6 +109,7 @@ export const AlbumSectionMetadata = ({
   selectionCount = 0,
   onClearSelection,
   selectionActions = [],
+  isDownloading = false,
   addCoverItemOpen = false,
   setAddCoverItemOpen = () => {},
 }: AlbumSectionMetadataProps) => {
@@ -167,6 +170,7 @@ export const AlbumSectionMetadata = ({
         selectionCount={selectionCount}
         onClearSelection={onClearSelection}
         selectionActions={selectionActions}
+        isDownloading={isDownloading}
       />
     ) : null;
 

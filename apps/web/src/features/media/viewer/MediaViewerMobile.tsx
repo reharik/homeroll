@@ -4,7 +4,7 @@ import styled from 'styled-components';
 import type { MobileViewerGestureHandlers } from '../../../hooks/useMobileViewerGestures';
 import { StageImageCloseButton, ViewerCard } from './MediaViewerStyles';
 import { MobileViewerActionBar } from './MobileViewerActionBar';
-import type { MobileViewerSheet } from './mediaViewerTypes';
+import type { MobileViewerSheet, ViewerDownload } from './mediaViewerTypes';
 import { MOBILE_ACTION_BAR_HEIGHT, viewerChromeVisibility } from './viewerChromeVisibility';
 
 type MediaViewerMobileProps = {
@@ -19,6 +19,7 @@ type MediaViewerMobileProps = {
   activeSheet: MobileViewerSheet;
   onOpenInfoSheet: () => void;
   onOpenCommentSheet: () => void;
+  download?: ViewerDownload;
 };
 
 export const MediaViewerMobile = ({
@@ -32,6 +33,7 @@ export const MediaViewerMobile = ({
   activeSheet,
   onOpenInfoSheet,
   onOpenCommentSheet,
+  download,
 }: MediaViewerMobileProps): JSX.Element => {
   const handlePointerMove =
     onMouseActivity != null
@@ -62,6 +64,8 @@ export const MediaViewerMobile = ({
           onReact={showReactButton ? onOpenCommentSheet : undefined}
           onComment={onOpenCommentSheet}
           onInfo={onOpenInfoSheet}
+          onDownload={download?.onDownload}
+          isDownloadPreparing={download?.isPreparing}
         />
       </MobileMediaStage>
     </MobileLayout>

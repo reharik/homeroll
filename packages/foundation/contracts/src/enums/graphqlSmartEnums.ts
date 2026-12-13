@@ -44,9 +44,9 @@ const inAppNotificationTypeInput = [
   'replyPosted',
 ] as const;
 const mediaAssetKindInput = {
-  display: { servable: 'true' },
-  original: { servable: 'false' },
-  thumbnail: { servable: 'true' },
+  display: { viewable: true },
+  original: { viewable: false },
+  thumbnail: { viewable: true },
 } as const;
 const mediaAssetStatusInput = ['failed', 'pending', 'processing', 'ready'] as const;
 const mediaItemSortByInput = {

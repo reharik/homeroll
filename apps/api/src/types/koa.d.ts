@@ -16,7 +16,6 @@ declare module 'koa' {
   interface DefaultContext {
     db: Knex;
     user?: User;
-    isLoggedIn: boolean;
     publicAccessId?: string;
     scope: ApiRequestContext;
   }

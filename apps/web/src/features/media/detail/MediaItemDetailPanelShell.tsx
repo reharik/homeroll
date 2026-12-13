@@ -1,8 +1,9 @@
-import { X } from 'lucide-react';
+import { Download, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { BottomSheet } from '../../../ui/BottomSheet';
-import type { MobileViewerSheet } from '../viewer/mediaViewerTypes';
+import { Button } from '../../../ui/Button';
+import type { MobileViewerSheet, ViewerDownload } from '../viewer/mediaViewerTypes';
 import {
   ConversationMetadataZone,
   DescriptiveMetadataZone,
@@ -26,6 +27,8 @@ type MediaItemDetailPanelShellProps = {
   sheetConversation: ReactNode;
   /** Reactions and comments as the desktop rail shows them. */
   railConversation: ReactNode;
+  /** Desktop rail Download button beside Close; omitted when the item can't be downloaded. */
+  download?: ViewerDownload;
 };
 
 const MOBILE_LAYOUT_MEDIA = '(max-width: 968px)';
@@ -43,6 +46,7 @@ export const MediaItemDetailPanelShell = ({
   descriptive,
   sheetConversation,
   railConversation,
+  download,
 }: MediaItemDetailPanelShellProps) => {
   const isMobileLayout = useMediaQuery(MOBILE_LAYOUT_MEDIA);
 
@@ -72,6 +76,17 @@ export const MediaItemDetailPanelShell = ({
     <MetadataPanelStack>
       <DescriptiveMetadataZone>
         <RailHeader>
+          {download != null ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="small"
+              leadingIcon={<Download size={14} strokeWidth={2} />}
+              onClick={download.onDownload}
+            >
+              {download.isPreparing ? 'Preparing…' : 'Download'}
+            </Button>
+          ) : null}
           <DetailsPanelCloseButton type="button" onClick={onClose} aria-label="Close">
             <X size={20} strokeWidth={2} aria-hidden />
           </DetailsPanelCloseButton>
