@@ -1,7 +1,8 @@
 import { AuditRecord, EntityId, UserStatus } from '@packages/contracts';
+import { Email } from '@packages/infrastructure';
 
 export type UserProps = {
-  email: string;
+  email: Email;
   firstName: string;
   lastName: string;
   phone?: string;
@@ -18,7 +19,7 @@ export type UserProps = {
 
 export type UserRecord = {
   id: EntityId;
-  email: string;
+  email: Email;
   firstName: string;
   lastName: string;
   phone?: string;
@@ -34,7 +35,7 @@ export type UserRecord = {
 } & AuditRecord;
 
 export type CreateUserInput = {
-  email: string;
+  email: Email;
   firstName: string;
   lastName: string;
   phone?: string;

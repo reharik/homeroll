@@ -1,3 +1,4 @@
+import { extractEmail } from '@packages/infrastructure/email';
 import React, { useCallback, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import type { AppError } from '../../domain/errors/errorTypes';
@@ -30,8 +31,6 @@ type GrantShareFormProps = {
   onClose: () => void;
 };
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 const trimmedOrUndefined = (value: string): string | undefined => {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;
@@ -48,11 +47,10 @@ const findExistingRecipientOption = (
 };
 
 const validateEmail = (input: string): string | undefined => {
-  const trimmed = input.trim();
-  if (!trimmed) {
+  if (!input.trim()) {
     return 'Enter an email address';
   }
-  if (!EMAIL_PATTERN.test(trimmed)) {
+  if (!extractEmail(input)) {
     return 'Enter a valid email address';
   }
   return undefined;
@@ -108,8 +106,10 @@ export const GrantShareForm = ({
       if (existing) {
         return existing;
       }
-      const normalized = normalizeRecipientInput(input);
-      return { value: normalized, display: normalized };
+      // validateRecipientEntry has already rejected input with no address, so the
+      // fallback is only there to satisfy the type.
+      const email = extractEmail(input) ?? input.trim();
+      return { value: email, display: email };
     },
     [recipientOptions],
   );
@@ -123,13 +123,19 @@ export const GrantShareForm = ({
     if (isLoading) {
       return;
     }
-    if (recipients.length === 0) {
+    // Picked suggestions keep their stored handle as `value` (deleteShareContact
+    // matches it exactly), so extract here; a stored handle with no address in it is
+    // dropped. Typed entries are already clean.
+    const grantedToHandles = [
+      ...new Set(recipients.flatMap((recipient) => extractEmail(recipient.value) ?? [])),
+    ];
+    if (grantedToHandles.length === 0) {
       setRecipientsError(recipientsRequiredMessage(Boolean(onCreatePublicLink)));
       return;
     }
     setRecipientsError(undefined);
     await onSubmit({
-      grantedToHandles: recipients.map((recipient) => recipient.value),
+      grantedToHandles,
       ...sharedFormValues(),
     });
   };

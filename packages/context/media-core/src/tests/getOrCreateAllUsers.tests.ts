@@ -4,8 +4,9 @@
  * createUserWriteService are stubbed.
  *
  * Oracle:
- *  - normalize: every handle is trim()+toLowerCase()'d before lookup/creation, so
- *    ` Bob@X.com ` resolves the same user as `bob@x.com`.
+ *  - normalize: every handle goes through extractEmail before lookup/creation, so
+ *    ` Bob@X.com ` and `<Bob@X.com>` resolve the same user as `bob@x.com`. Stored
+ *    emails are assumed clean and are compared as-is.
  *  - dedup: case-/whitespace-variants of one email collapse to a SINGLE entry, so a
  *    duplicate in one share never mints two shadow users / two grants.
  *  - all-or-nothing: if any createUserWriteService call fails, the whole result fails
@@ -76,11 +77,13 @@ describe('getOrCreateAllUsers', () => {
       });
     });
 
-    it('matches an existing user whose stored email differs only by case/whitespace', async () => {
-      h = makeHarness([fakeUser('Bob@Example.com')]);
+    // Stored emails are already clean (user_email_lowercase_check), so the match is
+    // made by extracting the incoming handle, not by re-normalizing the stored one.
+    it('matches an existing user when the handle is wrapped or differs by case', async () => {
+      h = makeHarness([fakeUser('bob@example.com')]);
 
       const result = await getOrCreateAllUsers(
-        ['bob@example.com'],
+        ['"Bob Smith" <Bob@Example.com>'],
         h.userRepository,
         h.createUserWriteService,
       );

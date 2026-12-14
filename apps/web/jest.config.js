@@ -15,6 +15,8 @@ export default {
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'mjs'],
   moduleNameMapper: {
     '^@packages/contracts$': '<rootDir>/../../packages/foundation/contracts/src/index.ts',
+    '^@packages/infrastructure/email$':
+      '<rootDir>/../../packages/foundation/infrastructure/src/utilities/emailHelpers.ts',
   },
   coverageDirectory: '<rootDir>/coverage',
   setupFiles: [],

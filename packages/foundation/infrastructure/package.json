@@ -9,6 +9,11 @@
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
     },
+    "./email": {
+      "development": "./src/utilities/emailHelpers.ts",
+      "types": "./dist/src/utilities/emailHelpers.d.ts",
+      "default": "./dist/src/utilities/emailHelpers.js"
+    },
     "./iocManifest": {
       "development": "./src/generated/ioc-manifest.ts",
       "types": "./dist/src/generated/ioc-manifest.d.ts",

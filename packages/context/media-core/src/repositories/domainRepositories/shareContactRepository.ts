@@ -1,5 +1,5 @@
 import { EntityId } from '@packages/contracts';
-import { RequestScopeLifeCycle } from '@packages/infrastructure';
+import { Email, RequestScopeLifeCycle } from '@packages/infrastructure';
 import { UnitOfWork } from '../../infrastructure/repositories/unitOfWork';
 import { ShareContactRow } from '../readRepositories/types';
 
@@ -8,15 +8,15 @@ export type ShareContactRepositoryDeps = {
 };
 
 export interface ShareContactRepository extends RequestScopeLifeCycle {
-  upsertContact: (handle: string, userId: EntityId, contactUserId?: EntityId) => Promise<void>;
-  deleteContact: (handle: string, viewerId: EntityId) => Promise<void>;
+  upsertContact: (handle: Email, userId: EntityId, contactUserId?: EntityId) => Promise<void>;
+  deleteContact: (handle: Email, viewerId: EntityId) => Promise<void>;
 }
 
 export const build__ShareContactRepository = ({
   uow,
 }: ShareContactRepositoryDeps): ShareContactRepository => ({
   upsertContact: async (
-    handle: string,
+    handle: Email,
     userId: EntityId,
     contactUserId?: EntityId,
   ): Promise<void> => {
@@ -31,7 +31,7 @@ export const build__ShareContactRepository = ({
       .onConflict(['user_id', 'handle'])
       .merge(['handle', 'lastSharedAt']);
   },
-  deleteContact: async (handle: string, viewerId: EntityId) => {
+  deleteContact: async (handle: Email, viewerId: EntityId) => {
     await uow.db()('shareContact').delete().where({ userId: viewerId, handle: handle });
   },
 });

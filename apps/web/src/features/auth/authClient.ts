@@ -36,14 +36,19 @@ const emailVerification = async (
   try {
     const response = await postJson(AUTH_ROUTES.emailVerification, req);
     if (!response.ok) {
-      // Existence-blind endpoint: a non-200 is a transport/server fault, never a
-      // "no account" signal. Report failure without inferring existence.
-      return { ok: false };
+      // A malformed address is the one failure the server names; it is judged from the
+      // input alone. Anything else is a transport/server fault, never a "no account"
+      // signal.
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      return {
+        ok: false,
+        reason: data.error === 'INVALID_EMAIL' ? 'INVALID_EMAIL' : 'UNAVAILABLE',
+      };
     }
     const data = (await response.json()) as { message?: string };
     return { ok: true, message: data.message ?? '' };
   } catch {
-    return { ok: false };
+    return { ok: false, reason: 'UNAVAILABLE' };
   }
 };
 
@@ -53,6 +58,7 @@ const emailVerification = async (
 const WIRE_TO_REASON: Record<string, SetPasswordErrorReason> = {
   TOO_MANY_ATTEMPTS: 'TOO_MANY_ATTEMPTS',
   MISSING_FIRST_OR_LAST_NAME: 'NAME_REQUIRED',
+  INVALID_EMAIL: 'INVALID_EMAIL',
 };
 
 const setPassword = async (req: SetPasswordRequest): Promise<SetPasswordResult> => {

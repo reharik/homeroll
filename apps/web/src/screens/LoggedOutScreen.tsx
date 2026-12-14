@@ -1,4 +1,5 @@
 import { useApolloClient } from '@apollo/client/react';
+import { parseEmail } from '@packages/infrastructure/email';
 import { EyeOff, KeyRound, RefreshCw, Smartphone } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -7,7 +8,9 @@ import { APP_NAME, APP_TAGLINE } from '../brand';
 import { useAuth } from '../contexts/AuthContext';
 import {
   CODE_SENT_MESSAGE,
+  INVALID_EMAIL_MESSAGE,
   REQUEST_CODE_FAILURE_MESSAGE,
+  requestCodeErrorMessage,
   setPasswordErrorMessage,
 } from '../features/auth/authMessages';
 import { safeReturnTo } from '../features/auth/safeReturnTo';
@@ -128,13 +131,19 @@ export const LoggedOutScreen = () => {
   };
 
   // Step 1 (signup): verify the email by sending a code. Existence-blind — we advance
-  // to the details step regardless of whether the email is new, taken, or garbage, and
-  // never surface anything that would reveal which. Only a genuine transport fault is
-  // shown, and its copy says nothing about account existence.
+  // to the details step whether a well-formed email is new or taken, and never surface
+  // anything that would reveal which. A malformed address is caught here before any
+  // request (the server applies the same parseEmail check); it is judged from the input
+  // alone. Otherwise only a transport fault is shown, with copy that says nothing about
+  // account existence.
   const sendSignupCode = async (): Promise<boolean> => {
+    if (!parseEmail(trimmedEmail)) {
+      setError(INVALID_EMAIL_MESSAGE);
+      return false;
+    }
     const result = await requestEmailVerification(trimmedEmail);
     if (!result.ok) {
-      setError(REQUEST_CODE_FAILURE_MESSAGE);
+      setError(requestCodeErrorMessage(result));
       return false;
     }
     setInfo(CODE_SENT_MESSAGE);
@@ -261,6 +270,11 @@ export const LoggedOutScreen = () => {
 
   const handleLoginSubmit = async () => {
     setError(undefined);
+    // A malformed address can never match an account, so skip the round trip.
+    if (!parseEmail(trimmedEmail)) {
+      setError(INVALID_EMAIL_MESSAGE);
+      return;
+    }
     setIsLoading(true);
     try {
       const result = await login(trimmedEmail, password);

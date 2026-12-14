@@ -1,4 +1,8 @@
-import type { SetPasswordErrorReason } from './authContract';
+import type { EmailVerificationResult, SetPasswordErrorReason } from './authContract';
+
+// Shown when the server rejects the address as malformed. Judged from the input alone,
+// so it reveals nothing about whether an account exists.
+export const INVALID_EMAIL_MESSAGE = "That doesn't look like a valid email address.";
 
 // Friendly copy for the code-level set-password failures. Shared by BOTH doors so the
 // mapping can't drift — identical response → identical message, per the existence-blind
@@ -14,6 +18,7 @@ const SET_PASSWORD_ERROR_COPY: Record<SetPasswordErrorReason, string> = {
   // Screens that support the in-place name reveal key off the NAME_REQUIRED reason and
   // render their own inline prompt; this is the fallback for any screen that just shows copy.
   NAME_REQUIRED: 'We just need your name to finish setting up your account.',
+  INVALID_EMAIL: INVALID_EMAIL_MESSAGE,
 };
 
 export const setPasswordErrorMessage = (reason: SetPasswordErrorReason): string =>
@@ -23,6 +28,11 @@ export const setPasswordErrorMessage = (reason: SetPasswordErrorReason): string 
 // call. Says nothing about whether an account exists.
 export const REQUEST_CODE_FAILURE_MESSAGE =
   'Something went wrong sending your code. Please try again.';
+
+export const requestCodeErrorMessage = (
+  result: Extract<EmailVerificationResult, { ok: false }>,
+): string =>
+  result.reason === 'INVALID_EMAIL' ? INVALID_EMAIL_MESSAGE : REQUEST_CODE_FAILURE_MESSAGE;
 
 // Neutral confirmation shown after the code is sent, identical for every email.
 export const CODE_SENT_MESSAGE = 'If we can reach that email, a 6-digit code is on its way.';

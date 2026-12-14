@@ -2,13 +2,20 @@ import {
   AlbumMemberRole,
   ContractError,
   fail,
+  notEmpty,
   ok,
   Operation,
   OperationCatalog,
   OperationResult,
   UserStatus,
 } from '@packages/contracts';
-import { indexBy, indexByUnique, RateLimiter, ScopedLogger } from '@packages/infrastructure';
+import {
+  indexBy,
+  indexByUnique,
+  parseEmail,
+  RateLimiter,
+  ScopedLogger,
+} from '@packages/infrastructure';
 import { StandardEnumItem } from '@reharik/smart-enum';
 import { AlbumItemReadRepository } from '../../../repositories/readRepositories/albumItemReadRepository';
 import {
@@ -217,7 +224,7 @@ export const build__ViewerAlbumReadService = ({
       if (!album.viewerMemberRole?.can(Operation.grantAlbumAuthorization)) {
         return fail(Operation.grantAlbumAuthorization.deniedError);
       }
-      const normalizedEmails = [...new Set(emails.map((x) => x.trim().toLowerCase()))];
+      const normalizedEmails = [...new Set(emails.map(parseEmail).filter(notEmpty))];
 
       if (normalizedEmails.length > 25) {
         return fail(ContractError.TooManyRecipients);

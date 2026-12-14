@@ -1,5 +1,6 @@
 import type { EntityId } from '@packages/contracts';
 import { UserStatus } from '@packages/contracts';
+import { Email } from '@packages/infrastructure';
 import { withEnumRevival } from '@reharik/smart-enum-knex';
 import { UserRow } from '../../services';
 import type { ReadRepositoryDeps, UserReadRepository } from './types';
@@ -15,7 +16,7 @@ export const build__UserReadRepository = ({ uow }: ReadRepositoryDeps): UserRead
       userStatus: UserStatus,
     });
   },
-  getByEmails: async (emails: string[]): Promise<UserRow[]> => {
+  getByEmails: async (emails: Email[]): Promise<UserRow[]> => {
     return await withEnumRevival(uow.db()<UserRow>('User').whereIn('email', emails), {
       userStatus: UserStatus,
     });

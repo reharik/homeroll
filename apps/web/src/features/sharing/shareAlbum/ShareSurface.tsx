@@ -1,4 +1,5 @@
 import { AlbumMemberRole, EmailDeliveryState, Operation } from '@packages/contracts';
+import { extractEmail } from '@packages/infrastructure/email';
 import { Check, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
@@ -68,16 +69,11 @@ const DeliveryNote = ({ delivery }: { delivery: SharedWithRowVM['delivery'] }) =
   return null;
 };
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const normalizeEmail = (input: string): string => input.trim().toLowerCase();
-
 const validateEmail = (input: string): string | undefined => {
-  const trimmed = input.trim();
-  if (!trimmed) {
+  if (!input.trim()) {
     return 'Enter an email address';
   }
-  if (!EMAIL_PATTERN.test(trimmed)) {
+  if (!extractEmail(input)) {
     return 'Enter a valid email address';
   }
   return undefined;
@@ -158,12 +154,17 @@ export const ShareSurface = ({
 
   const suggestionOptions = useMemo(() => {
     const present = new Set(sharedWith.map((row) => row.email));
+    // `value` stays the stored handle (only trimmed/lowercased, as before) because
+    // deleteShareContact matches it exactly; a handle saved before email extraction
+    // existed may still carry quotes or brackets. Picking one is cleaned on the way in
+    // by the modal's onAddEmails. A handle with no address in it is shown as stored,
+    // so it can still be deleted.
     return suggestions
-      .map((contact) => ({
-        value: normalizeEmail(contact.handle),
-        display: normalizeEmail(contact.handle),
-      }))
-      .filter((option) => !present.has(option.value));
+      .map((contact) => {
+        const handle = contact.handle.trim().toLowerCase();
+        return { value: handle, display: extractEmail(handle) ?? handle };
+      })
+      .filter((option) => !present.has(option.display));
   }, [suggestions, sharedWith]);
 
   const sortedMembers = useMemo(
@@ -213,8 +214,10 @@ export const ShareSurface = ({
         allowCustomValue
         validateEntry={validateEmail}
         createCustomItem={(input) => {
-          const normalized = normalizeEmail(input);
-          return { value: normalized, display: normalized };
+          // validateEmail has already rejected input with no address, so the
+          // fallback is only there to satisfy the type.
+          const email = extractEmail(input) ?? input.trim();
+          return { value: email, display: email };
         }}
         separators={EMAIL_SEPARATORS}
         placeholder="Add people by email"

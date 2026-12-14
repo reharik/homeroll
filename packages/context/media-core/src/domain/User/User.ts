@@ -6,6 +6,7 @@
 
 import type { ActorId, EntityId } from '@packages/contracts';
 import { UserStatus } from '@packages/contracts';
+import { Email } from '@packages/infrastructure';
 import { AggregateRoot } from '../AggregateRoot';
 import { UserProps, UserRecord } from './types';
 
@@ -28,7 +29,7 @@ export class User extends AggregateRoot<UserRecord> {
   }
 
   /** The user-facing identifier used when shared with by handle (email, today). */
-  handle(): string {
+  handle(): Email {
     return this.props.email;
   }
 
@@ -38,7 +39,7 @@ export class User extends AggregateRoot<UserRecord> {
     this.touch(actorId);
   }
 
-  updateEmail(email: string, actorId: ActorId): void {
+  updateEmail(email: Email, actorId: ActorId): void {
     this.props.email = email;
     this.touch(actorId);
   }
@@ -84,7 +85,7 @@ export class User extends AggregateRoot<UserRecord> {
   fullName(): string {
     return this.props.firstName + ' ' + this.props.lastName;
   }
-  email(): string {
+  email(): Email {
     return this.props.email;
   }
   userStatus(): UserStatus {

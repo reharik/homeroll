@@ -7,7 +7,12 @@ import {
   OperationResult,
   type SignupInput,
 } from '@packages/contracts';
-import { RequestScopeLifeCycle, type ScopedLogger } from '@packages/infrastructure';
+import {
+  Email,
+  parseEmail,
+  RequestScopeLifeCycle,
+  type ScopedLogger,
+} from '@packages/infrastructure';
 import {
   ActivatePendingUserWriteService,
   EmailVerificationRepository,
@@ -40,7 +45,7 @@ export const build__AuthService = ({
   activatePendingUserWriteService,
 }: AuthServiceDeps): AuthService => {
   const verifyCode = async (
-    email: string,
+    email: Email,
     code: string,
   ): Promise<OperationResult<{ id: string }>> => {
     const verificationRow = await emailVerificationRepository.getValidVerification(email);
@@ -74,7 +79,12 @@ export const build__AuthService = ({
     // The success path commits explicitly, because notifyUser must run post-commit.
     verifyCodeAndSetPassword: async (credentials: SignupInput) => {
       const { email, password, code, firstName, lastName, phone } = credentials;
-      const codeVerifiedResult = await verifyCode(email, code);
+      const parsedEmail = parseEmail(email);
+      if (!parsedEmail) {
+        scopedLogger.warn('verifyCodeAndSetPassword attempt failed: invalid email', { email });
+        return fail(ContractError.InvalidEmailVerificationCode);
+      }
+      const codeVerifiedResult = await verifyCode(parsedEmail, code);
 
       if (!codeVerifiedResult.success) {
         // The bad-code attempt bump is committed out-of-band by verifyCode and
@@ -82,13 +92,13 @@ export const build__AuthService = ({
         return codeVerifiedResult;
       }
       const verificationId = codeVerifiedResult.value.id;
-      let user = await userRepository.getUserByEmail(email);
+      let user = await userRepository.getUserByEmail(parsedEmail);
       // Hash password
       const passwordHash = await bcrypt.hash(password, 12);
       let template: 'welcome' | 'passwordChanged';
       if (!user) {
         user = PendingUser.create(
-          { email, firstName: firstName, lastName: lastName, phone, passwordHash },
+          { email: parsedEmail, firstName: firstName, lastName: lastName, phone, passwordHash },
           randomUUID(),
         );
       }

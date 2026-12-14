@@ -1,5 +1,6 @@
-import { EntityId, type User } from '@packages/contracts';
+import { ContractError, EntityId, type User } from '@packages/contracts';
 import {
+  parseEmail,
   RequestScopeLifeCycle,
   type RateLimiter,
   type ScopedLogger,
@@ -90,7 +91,7 @@ export const build__AuthController = ({
         email: string;
         password: string;
       };
-      const normalizedEmail = email.toLowerCase().trim();
+      const normalizedEmail = parseEmail(email);
 
       if (!normalizedEmail || !password) {
         ctx.status = 400;
@@ -162,17 +163,15 @@ export const build__AuthController = ({
 
     emailVerification: async (ctx: Context): Promise<Context> => {
       const { email } = ctx.request.body as { email: string };
-      const normalizedEmail = email.trim().toLowerCase();
-      const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      const validEmail = EMAIL_RE.test(normalizedEmail);
 
-      if (!normalizedEmail || !validEmail) {
+      const validEmail = parseEmail(email);
+      if (!validEmail) {
         scopedLogger.warn('Email verification attempt failed from controller', {
-          normalizedEmail,
+          email,
           ip: ctx.ip,
         });
-        ctx.status = 200;
-        ctx.body = { message: 'We have sent you an email with a verification code.' };
+        ctx.status = 400;
+        ctx.body = { error: ContractError.InvalidEmail };
         return ctx;
       }
 
@@ -180,13 +179,13 @@ export const build__AuthController = ({
         limit: 30,
         windowMs: 15 * 60_000,
       });
-      const byEmail = await rateLimiter.consume('email_verification:email', normalizedEmail, {
+      const byEmail = await rateLimiter.consume('email_verification:email', validEmail, {
         limit: 5,
         windowMs: 15 * 60_000,
       });
       if (!byIp.allowed || !byEmail.allowed) {
         scopedLogger.warn('Email verification rate limiter triggered!', {
-          normalizedEmail,
+          validEmail,
           ip: ctx.ip,
         });
         ctx.status = 200;
@@ -194,17 +193,17 @@ export const build__AuthController = ({
         return ctx; // silently skip. no code sent. blind 200 still returned by controller.
       }
 
-      const verified = await uow.inTransaction(() => authQueryService.verifyEmail(normalizedEmail));
+      const verified = await uow.inTransaction(() => authQueryService.verifyEmail(validEmail));
       if (verified.success) {
         const sent = await notificationService.notify({
-          to: { email: normalizedEmail },
+          to: { email: validEmail },
           channels: ['email'],
           template: 'verificationCode',
           data: { code: verified.value },
         });
         if (!sent.success) {
           scopedLogger.error('Verification code email failed', {
-            email: normalizedEmail,
+            email: validEmail,
             error: sent.error.display,
           });
         }
@@ -226,7 +225,7 @@ export const build__AuthController = ({
         code?: unknown;
       };
 
-      const email = typeof body.email === 'string' ? body.email.trim() : '';
+      const email = typeof body.email === 'string' ? parseEmail(body.email) : '';
       const password = typeof body.password === 'string' ? body.password : '';
       const code = typeof body.code === 'string' ? body.code.trim() : '';
       const firstName = typeof body.firstName === 'string' ? body.firstName.trim() : '';
@@ -234,6 +233,12 @@ export const build__AuthController = ({
       const phoneRaw = typeof body.phone === 'string' ? body.phone.trim() : '';
       const phone = phoneRaw.length > 0 ? phoneRaw : undefined;
       const smsOptIn = typeof body.smsOptIn === 'boolean' ? body.smsOptIn : false;
+
+      if (!email) {
+        ctx.status = 400;
+        ctx.body = { error: ContractError.InvalidEmail };
+        return ctx;
+      }
 
       if (code.length === 0 || email.length === 0 || password.length === 0) {
         ctx.status = 400;
@@ -293,6 +298,7 @@ export const build__AuthController = ({
         message: 'Operation completed successfully',
         email,
       };
+      scopedLogger.info(`setPassword operation completed successfully for: ${email}`);
       return ctx;
     },
 
