@@ -87,7 +87,7 @@
     },
     "typecheck": {
       "executor": "nx:run-commands",
-      "dependsOn": ["contracts:build", "gen-gql"],
+      "dependsOn": ["contracts:build", "infrastructure:build", "gen-gql"],
       "options": {
         "command": "tsc --noEmit -p tsconfig.json",
         "cwd": "{projectRoot}"
