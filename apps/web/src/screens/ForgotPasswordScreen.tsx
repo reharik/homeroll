@@ -1,3 +1,4 @@
+import { parseEmail } from '@packages/infrastructure/email';
 import { EyeOff, KeyRound, RefreshCw, Smartphone } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -6,7 +7,9 @@ import { APP_NAME, APP_TAGLINE } from '../brand';
 import { useAuth } from '../contexts/AuthContext';
 import {
   CODE_SENT_MESSAGE,
+  INVALID_EMAIL_MESSAGE,
   REQUEST_CODE_FAILURE_MESSAGE,
+  requestCodeErrorMessage,
   setPasswordErrorMessage,
 } from '../features/auth/authMessages';
 import { CODE_LENGTH, VerificationStep } from '../features/auth/VerificationStep';
@@ -37,13 +40,19 @@ export const ForgotPasswordScreen = () => {
 
   const trimmedEmail = email.trim();
 
-  // Existence-blind: advance to the code step for every email. The response can't tell
-  // us whether an account exists and we must not infer it. Only a genuine transport
-  // fault is surfaced, with copy that reveals nothing about existence.
+  // Existence-blind: advance to the code step for every well-formed email. The response
+  // can't tell us whether an account exists and we must not infer it. A malformed
+  // address is caught here before any request (the server applies the same parseEmail
+  // check); otherwise only a transport fault is surfaced, with copy that reveals nothing
+  // about existence.
   const sendCode = async (): Promise<boolean> => {
+    if (!parseEmail(trimmedEmail)) {
+      setError(INVALID_EMAIL_MESSAGE);
+      return false;
+    }
     const result = await requestEmailVerification(trimmedEmail);
     if (!result.ok) {
-      setError(REQUEST_CODE_FAILURE_MESSAGE);
+      setError(requestCodeErrorMessage(result));
       return false;
     }
     setInfo(CODE_SENT_MESSAGE);

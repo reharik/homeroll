@@ -1,4 +1,5 @@
 import { ContractError, EntityId, fail, ok, OperationResult } from '@packages/contracts';
+import { parseEmail } from '@packages/infrastructure';
 import { PendingUser } from '../../../domain';
 import { UserRepository } from '../../../repositories';
 import { WriteServiceBase } from '../writeServiceBaseType';
@@ -26,10 +27,9 @@ export const build__CreateUserWriteService =
     lastName,
     phone,
   }: CreateUserCommand): Promise<OperationResult<CreateUserResult>> => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = parseEmail(email);
 
-    if (!emailRegex.test(normalizedEmail)) {
+    if (!normalizedEmail) {
       return fail(ContractError.InvalidEmail);
     }
     if (phone) {

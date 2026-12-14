@@ -1,6 +1,6 @@
 import type { EntityId } from '@packages/contracts';
 import { AuthorizationKind, notEmpty, Operation, UserStatus } from '@packages/contracts';
-import { groupByMapping, RequestScopeLifeCycle } from '@packages/infrastructure';
+import { Email, groupByMapping, RequestScopeLifeCycle } from '@packages/infrastructure';
 import { withEnumRevival } from '@reharik/smart-enum-knex';
 import { UserAuthorizationRecord } from '../../domain';
 import { PendingUser } from '../../domain/User/PendingUser';
@@ -12,9 +12,9 @@ import { Persist } from './AggregateRepo';
 
 export interface UserRepository extends RequestScopeLifeCycle {
   getById: (id: EntityId) => Promise<User | undefined>;
-  getByHandle: (handle: string) => Promise<User | undefined>;
-  getUserByEmail: (email: string) => Promise<User | PendingUser | undefined>;
-  getAllUsersByEmail: (handles: string[]) => Promise<(User | PendingUser)[]>;
+  getByHandle: (handle: Email) => Promise<User | undefined>;
+  getUserByEmail: (email: Email) => Promise<User | PendingUser | undefined>;
+  getAllUsersByEmail: (handles: Email[]) => Promise<(User | PendingUser)[]>;
   save: (user: User | PendingUser) => Promise<void>;
 }
 
@@ -31,7 +31,7 @@ export const build__UserRepository = ({ uow, persist }: UserRepositoryDeps): Use
     return User.rehydrate(userRow);
   };
 
-  const getByHandle = async (handle: string): Promise<User | undefined> => {
+  const getByHandle = async (handle: Email): Promise<User | undefined> => {
     // using email for handle for now.
 
     const userRow = await uow.db()<UserRecord>('user').where({ email: handle }).first();
@@ -43,7 +43,7 @@ export const build__UserRepository = ({ uow, persist }: UserRepositoryDeps): Use
     return User.rehydrate(userRow);
   };
 
-  const getAllUsersByEmail = async (handles: string[]): Promise<(User | PendingUser)[]> => {
+  const getAllUsersByEmail = async (handles: Email[]): Promise<(User | PendingUser)[]> => {
     const users = await withEnumRevival(
       uow
         .db()<UserRecord>('user')
@@ -84,7 +84,7 @@ export const build__UserRepository = ({ uow, persist }: UserRepositoryDeps): Use
 
   // This is used at login but if the user is pending then we get the authorizations
   // in order to convert
-  const getUserByEmail = async (email: string): Promise<User | PendingUser | undefined> => {
+  const getUserByEmail = async (email: Email): Promise<User | PendingUser | undefined> => {
     const userRow = await withEnumRevival(
       uow.db()('user').where({ email: email.trim().toLowerCase() }).first<UserRecord>(),
       { userStatus: UserStatus },

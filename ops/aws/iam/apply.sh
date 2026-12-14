@@ -5,6 +5,7 @@ DEPLOY_ROLE_NAME="photoshare-deploy-role"
 DEPLOY_POLICY_NAME="photoshare-deploy-inline"
 EC2_ROLE_NAME="network-api-ec2"
 EC2_POLICY_NAME="photoshare-shared-ec2-additions"
+EC2_SQS_POLICY_NAME="homeroll-sqs-consume"
 
 BASE_DIR="$(cd "$(dirname "$0")" && pwd)"
 
@@ -24,5 +25,11 @@ aws iam put-role-policy \
   --role-name "$EC2_ROLE_NAME" \
   --policy-name "$EC2_POLICY_NAME" \
   --policy-document "file://$BASE_DIR/shared-ec2-additions-policy.json"
+
+echo "Applying SES event queue consume policy to EC2 role: $EC2_ROLE_NAME"
+aws iam put-role-policy \
+  --role-name "$EC2_ROLE_NAME" \
+  --policy-name "$EC2_SQS_POLICY_NAME" \
+  --policy-document "file://$BASE_DIR/sqs-consume-policy.json"
 
 echo "Done."

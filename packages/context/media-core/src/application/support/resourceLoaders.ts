@@ -6,8 +6,6 @@ import {
   MediaItem,
   MediaItemReadRepository,
   MediaItemRepository,
-  User,
-  UserRepository,
 } from '../..';
 
 export const loadRequiredAlbum = async (
@@ -45,12 +43,4 @@ export const loadRequiredMediaItem = async (
 ): Promise<OperationResult<MediaItem>> => {
   const mediaItem = await mediaItemRepository.getById(mediaItemId);
   return mediaItem ? ok(mediaItem) : fail(AppErrorCollection.mediaItem.MediaItemNotFound);
-};
-
-export const ensureUserExists = async (
-  handle: string,
-  userRepository: UserRepository,
-): Promise<OperationResult<User>> => {
-  const user = await userRepository.getByHandle(handle);
-  return user ? ok(user) : fail(AppErrorCollection.user.UserNotFound);
 };

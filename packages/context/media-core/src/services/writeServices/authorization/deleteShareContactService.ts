@@ -1,4 +1,5 @@
 import { EntityId, ok, OperationResult } from '@packages/contracts';
+import { parseEmail } from '@packages/infrastructure';
 import { ShareContactRepository } from '../../../repositories';
 import { WriteServiceBase } from '../writeServiceBaseType';
 
@@ -17,6 +18,9 @@ export const build__DeleteShareContactService =
     shareContactRepository,
   }: DeleteShareContactServiceDeps): DeleteShareContactService =>
   async (handle: string) => {
-    void (await shareContactRepository.deleteContact(handle, viewerId));
+    const parsedEmail = parseEmail(handle);
+    if (parsedEmail) {
+      void (await shareContactRepository.deleteContact(parsedEmail, viewerId));
+    }
     return ok({ handle });
   };

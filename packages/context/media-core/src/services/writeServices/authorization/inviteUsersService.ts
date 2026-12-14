@@ -1,5 +1,5 @@
-import { EntityId, fail, ok, OperationResult } from '@packages/contracts';
-import { indexBy } from '@packages/infrastructure';
+import { EntityId, fail, notEmpty, ok, OperationResult } from '@packages/contracts';
+import { extractEmail, indexBy } from '@packages/infrastructure';
 import {
   Album,
   AlbumAuthorizationInput,
@@ -22,9 +22,9 @@ export const getOrCreateAllUsers = async (
   userRepository: UserRepository,
   createUserWriteService: CreateUserWriteService,
 ): Promise<OperationResult<(User | PendingUser)[]>> => {
-  const normalizedEmails = [...new Set(grantedToHandles.map((x) => x.trim().toLowerCase()))];
+  const normalizedEmails = [...new Set(grantedToHandles.map(extractEmail).filter(notEmpty))];
   const users = await userRepository.getAllUsersByEmail(normalizedEmails);
-  const userMap = indexBy(users, (x) => x.email().trim().toLowerCase());
+  const userMap = indexBy(users, (x) => x.email());
   const nonUsers = normalizedEmails.filter((x) => !userMap.has(x));
 
   const newUserPromises = nonUsers.map((x) =>
@@ -49,6 +49,7 @@ export const saveNewShareContacts = async (
     shareContactRepository.upsertContact(invitee.email(), granter.id(), invitee.id()),
     shareContactRepository.upsertContact(granter.handle(), invitee.id(), granter.id()),
   ]);
+
   await Promise.all(newShareContactPromises);
 };
 

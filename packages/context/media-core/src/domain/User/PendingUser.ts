@@ -1,12 +1,13 @@
 import type { ActorId, EntityId } from '@packages/contracts';
 import { ContractError, fail, ok, OperationResult, UserStatus } from '@packages/contracts';
+import { Email } from '@packages/infrastructure';
 import { AggregateRoot } from '../AggregateRoot';
 import { CreateUserInput, UserRecord } from './types';
 
 type ActivateProps = { firstName: string; lastName: string; phone?: string; passwordHash: string };
 
 export type PendingUserProps = {
-  email: string;
+  email: Email;
   firstName: string;
   lastName: string;
   phone?: string;
@@ -72,7 +73,7 @@ export class PendingUser extends AggregateRoot<UserRecord> {
     return this.props.lastName;
   }
 
-  email(): string {
+  email(): Email {
     return this.props.email;
   }
 

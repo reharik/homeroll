@@ -22,8 +22,9 @@ export const AUTH_ROUTES = {
 
 // ---------------------------------------------------------------------------
 // email-verification endpoint — the existence-blind door.
-// ALWAYS HTTP 200, ALWAYS this shape, regardless of whether the email is new, already
-// an account, or garbage.
+// HTTP 200 with this shape whether the email is new or already an account. The one
+// exception is a malformed address: HTTP 400 `{ error: 'INVALID_EMAIL' }`, decided from
+// the input alone before any lookup, so it says nothing about existence.
 // ---------------------------------------------------------------------------
 export interface EmailVerificationRequest {
   email: string;
@@ -60,8 +61,10 @@ export interface SetPasswordSuccess {
 // NAME_REQUIRED: the code was valid but the account has no name yet (a brand-new email or
 // an invited account that never set one), so activation needs first/last name. Surfaced
 // only after a valid mailed code, so it leaks no existence beyond what the inbox proves.
+// INVALID_EMAIL: the address itself is malformed. Decided from the input alone, so it
+// leaks nothing.
 export type SetPasswordErrorReason =
-  'INVALID_CODE' | 'EXPIRED' | 'TOO_MANY_ATTEMPTS' | 'NAME_REQUIRED';
+  'INVALID_CODE' | 'EXPIRED' | 'TOO_MANY_ATTEMPTS' | 'NAME_REQUIRED' | 'INVALID_EMAIL';
 
 export interface SetPasswordError {
   error: SetPasswordErrorReason;
@@ -73,10 +76,10 @@ export interface SetPasswordError {
 // ---------------------------------------------------------------------------
 export type EmailVerificationResult =
   | { ok: true; message: string }
-  // Transport/unexpected failure ONLY — this is never an existence signal. The
-  // endpoint is existence-blind, so `ok: false` here means the network/server broke,
-  // not "no account". Callers must not infer account existence from it.
-  | { ok: false };
+  // Never an existence signal. INVALID_EMAIL: the address is malformed (safe to say so).
+  // UNAVAILABLE: the network/server broke — not "no account". Callers must not infer
+  // account existence from either.
+  | { ok: false; reason: 'INVALID_EMAIL' | 'UNAVAILABLE' };
 
 export type SetPasswordResult =
   | { ok: true; email: string }

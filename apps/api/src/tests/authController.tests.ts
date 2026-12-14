@@ -222,13 +222,13 @@ describe('build__AuthController', () => {
   });
 
   describe('emailVerification', () => {
-    it('returns a generic 200 without issuing a code for an invalid email', async () => {
+    // A malformed address says nothing about whether an account exists, so it is
+    // rejected outright rather than getting the existence-blind 200.
+    it('returns 400 INVALID_EMAIL without issuing a code for an invalid email', async () => {
       const ctx = createCtx({ email: 'not-an-email' });
       await authController.emailVerification(ctx);
-      expect(ctx.status).toBe(200);
-      expect(ctx.body).toEqual({
-        message: 'We have sent you an email with a verification code.',
-      });
+      expect(ctx.status).toBe(400);
+      expect(ctx.body).toEqual({ error: ContractError.InvalidEmail });
       expect(authQueryService.verifyEmail).not.toHaveBeenCalled();
       expect(notificationService.notify).not.toHaveBeenCalled();
     });

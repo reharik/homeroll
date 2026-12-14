@@ -1,5 +1,5 @@
 import { EntityId } from '@packages/contracts';
-import { RequestScopeLifeCycle } from '@packages/infrastructure';
+import { Email, RequestScopeLifeCycle } from '@packages/infrastructure';
 import { UnitOfWork } from '../../infrastructure';
 
 export type emailVerificationRow = {
@@ -12,7 +12,7 @@ export type emailVerificationRow = {
 };
 
 export interface EmailVerificationRepository extends RequestScopeLifeCycle {
-  getValidVerification: (email: string) => Promise<emailVerificationRow>;
+  getValidVerification: (email: Email) => Promise<emailVerificationRow>;
   completeConsumption: (id: EntityId) => Promise<void>;
 }
 

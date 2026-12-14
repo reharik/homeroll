@@ -1,5 +1,6 @@
 import { useApolloClient, useQuery } from '@apollo/client/react';
 import { AlbumMemberRole, AlbumMemberSortBy, Operation, SortDir } from '@packages/contracts';
+import { extractEmail } from '@packages/infrastructure/email';
 import { useCallback, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import type { AppError, ContractErrorPayload } from '../../../domain/errors/errorTypes';
@@ -56,7 +57,21 @@ type PendingConfirm =
   | { kind: 'removeMember'; albumMemberId: string }
   | { kind: 'resetLink' };
 
-const normalizeEmail = (input: string): string => input.trim().toLowerCase();
+/**
+ * The single address in each of `inputs`; an input with none (or several) is dropped.
+ * Not the shared `extractEmails`, which finds every address in one piece of text.
+ */
+const extractEachEmail = (inputs: readonly string[]): string[] =>
+  inputs.flatMap((input) => extractEmail(input) ?? []);
+
+/**
+ * Row identity for a persisted share. Its stored email may predate extraction and hold
+ * no address at all; such a row still has to render and be revocable, so it is keyed
+ * by its stored text instead of being dropped. New rows are always extracted, so the
+ * two can never collide.
+ */
+const serverShareEmail = (email: string): string =>
+  extractEmail(email) ?? email.trim().toLowerCase();
 
 const buildShareUrl = (token: string): string => {
   if (typeof window === 'undefined') {
@@ -175,10 +190,12 @@ export const ShareAlbumModal = ({
           fetchPolicy: 'no-cache',
         });
         return new Map(
-          (result.data?.viewer?.album?.resolveShareRecipients.data ?? []).map((recipient) => [
-            normalizeEmail(recipient.email),
-            { hasAccount: recipient.resolved, displayName: recipient.displayName },
-          ]),
+          (result.data?.viewer?.album?.resolveShareRecipients.data ?? []).flatMap((recipient) => {
+            const email = extractEmail(recipient.email);
+            return email
+              ? [[email, { hasAccount: recipient.resolved, displayName: recipient.displayName }]]
+              : [];
+          }),
         );
       } catch {
         return new Map();
@@ -249,9 +266,14 @@ export const ShareAlbumModal = ({
         return;
       }
 
-      const succeeded = new Set(result.data.succeeded.map((entry) => normalizeEmail(entry.email)));
-      const failedByEmail = new Map(
-        result.data.failed.map((entry) => [normalizeEmail(entry.email), toAppError(entry.error)]),
+      const succeeded = new Set(
+        extractEachEmail(result.data.succeeded.map((entry) => entry.email)),
+      );
+      const failedByEmail = new Map<string, AppError>(
+        result.data.failed.flatMap((entry) => {
+          const email = extractEmail(entry.email);
+          return email ? [[email, toAppError(entry.error)] as const] : [];
+        }),
       );
       setLocalRows((prev) =>
         prev.map((row) => {
@@ -283,12 +305,10 @@ export const ShareAlbumModal = ({
       // no-op, not an error.
       const present = new Set([
         ...localRows.map((row) => row.email),
-        ...serverShares.map((share) => normalizeEmail(share.email)),
-        ...members.map((member) => normalizeEmail(member.email)),
+        ...extractEachEmail(serverShares.map((share) => share.email)),
+        ...extractEachEmail(members.map((member) => member.email)),
       ]);
-      const fresh = [...new Set(emails.map(normalizeEmail))].filter(
-        (email) => email.length > 0 && !present.has(email),
-      );
+      const fresh = [...new Set(extractEachEmail(emails))].filter((email) => !present.has(email));
       if (fresh.length === 0) {
         return;
       }
@@ -414,7 +434,7 @@ export const ShareAlbumModal = ({
     // The revoke mutation keys on the authorization id, which only the
     // persisted EmailShare row carries — a just-shared row can't be revoked
     // until the refetch after the share lands its server twin.
-    const share = serverShares.find((s) => normalizeEmail(s.email) === email);
+    const share = serverShares.find((s) => serverShareEmail(s.email) === email);
     if (!share) {
       onErrorToast?.('This share is still saving — try again in a moment.');
       return;
@@ -476,7 +496,7 @@ export const ShareAlbumModal = ({
     const memberUserIds = new Set(members.map((member) => member.userId));
     const localEmails = new Set(localRows.map((row) => row.email));
     const serverByEmail = new Map(
-      serverShares.map((share) => [normalizeEmail(share.email), share]),
+      serverShares.map((share) => [serverShareEmail(share.email), share]),
     );
 
     // This session's adds, newest first (handleAddEmails prepends).
@@ -509,10 +529,10 @@ export const ShareAlbumModal = ({
     }
 
     const serverRows: SharedWithRowVM[] = serverShares
-      .filter((share) => !localEmails.has(normalizeEmail(share.email)))
+      .filter((share) => !localEmails.has(serverShareEmail(share.email)))
       .filter((share) => share.userId == null || !memberUserIds.has(share.userId))
       .map((share) => ({
-        email: normalizeEmail(share.email),
+        email: serverShareEmail(share.email),
         displayName: share.hasAccount ? share.displayName : undefined,
         hasAccount: share.hasAccount,
         userId: share.userId,

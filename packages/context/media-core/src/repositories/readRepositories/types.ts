@@ -12,7 +12,7 @@ import {
   ReactionEmoji,
   UserStatus,
 } from '@packages/contracts';
-import { RequestScopeLifeCycle } from '@packages/infrastructure';
+import { Email, RequestScopeLifeCycle } from '@packages/infrastructure';
 import { UnitOfWork } from '../..';
 import {
   AlbumMemberCollectionInfo,
@@ -316,7 +316,7 @@ export interface MediaItemReadRepository extends RequestScopeLifeCycle {
 export interface UserReadRepository extends RequestScopeLifeCycle {
   getById: (userId: EntityId) => Promise<UserRow | undefined>;
   getByIds: (userIds: EntityId[]) => Promise<UserRow[]>;
-  getByEmails: (emails: string[]) => Promise<UserRow[]>;
+  getByEmails: (emails: Email[]) => Promise<UserRow[]>;
 }
 
 export interface PublicMediaItemReadRepository extends RequestScopeLifeCycle {
