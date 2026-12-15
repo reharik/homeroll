@@ -6,6 +6,10 @@ export type UseMediaViewerKeyboardOptions = {
   enabled?: boolean;
   onEscape?: () => void;
   onNavigate?: (direction: NavigateDirection) => void;
+  /** ArrowLeft is ignored (left to the page) when false. */
+  canPrevious?: boolean;
+  /** ArrowRight is ignored (left to the page) when false. */
+  canNext?: boolean;
   /**
    * If set, Escape runs this first. Return true if handled (e.g. reset zoom) so {@link onEscape} is skipped.
    */
@@ -33,13 +37,17 @@ export const useMediaViewerKeyboard = ({
   enabled = true,
   onEscape,
   onNavigate,
+  canPrevious = false,
+  canNext = false,
   escapeConsumedRef,
 }: UseMediaViewerKeyboardOptions): void => {
   const onEscapeRef = useRef(onEscape);
   const onNavigateRef = useRef(onNavigate);
+  const canNavigateRef = useRef({ previous: canPrevious, next: canNext });
 
   onEscapeRef.current = onEscape;
   onNavigateRef.current = onNavigate;
+  canNavigateRef.current = { previous: canPrevious, next: canNext };
 
   useEffect(() => {
     if (!enabled) {
@@ -61,8 +69,11 @@ export const useMediaViewerKeyboard = ({
         if (isTypingTarget(e.target) || e.shiftKey) {
           return;
         }
-        e.preventDefault();
         const direction: NavigateDirection = e.key === 'ArrowLeft' ? 'previous' : 'next';
+        if (!canNavigateRef.current[direction]) {
+          return;
+        }
+        e.preventDefault();
         onNavigateRef.current?.(direction);
       }
     };

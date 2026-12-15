@@ -1,6 +1,7 @@
 import { useQuery } from '@apollo/client/react';
 import { useCallback } from 'react';
 import { useParams } from 'react-router-dom';
+import type { GallerySource } from '../features/gallery/gallerySource';
 import { PublicMediaItemDetailPanel } from '../features/media/PublicMediaItemDetailPanel';
 import { MediaItemViewerScreen } from '../features/media/viewer/MediaItemViewerScreen';
 import { publicOwnerName } from '../features/public/publicOwnerName';
@@ -10,6 +11,8 @@ import type { PublicMediaItemSummaryVM } from '../viewModels/';
 import { resolvePublicQueryView } from './public/resolvePublicQueryView';
 
 const PUBLIC_DETAIL_QUERY_CONTEXT = { accessMode: 'public' as const };
+/** A public link always walks its one album, in the public grid's order. */
+const PUBLIC_GALLERY_SOURCE: GallerySource = { kind: 'publicAlbum' };
 
 const getImageAlt = (mediaItem: PublicMediaItemSummaryVM): string =>
   mediaItem.title?.trim() || mediaItem.kind.display;
@@ -40,6 +43,7 @@ export const PublicMediaItemScreen = () => {
   return (
     <MediaItemViewerScreen
       mediaId={mediaId}
+      gallerySource={PUBLIC_GALLERY_SOURCE}
       mediaItem={mediaItem}
       unresolvedView={resolvePublicQueryView({
         query,

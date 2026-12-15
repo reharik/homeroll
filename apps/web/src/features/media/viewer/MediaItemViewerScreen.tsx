@@ -12,8 +12,10 @@ import { buildMediaItemUrl } from '../../../domain/formatters/mediaItemUrlBuilde
 import { useDownloadMedia } from '../../../hooks/useDownloadMedia';
 import { usePollWhileProcessing, type PollableQuery } from '../../../hooks/usePollWhileProcessing';
 import { Toast } from '../../../ui/Toast';
+import type { GallerySource } from '../../gallery/gallerySource';
 import { getGalleryNavigation } from '../../gallery/mediaItemGalleryNavigation';
 import { NeighborDisplayPrefetch } from '../../gallery/NeighborDisplayPrefetch';
+import { useGalleryIds } from '../../gallery/useGalleryIds';
 import { useNeighborDetailPrefetch } from '../../gallery/useNeighborDetailPrefetch';
 import { PUBLIC_OFFER_BAR_HEIGHT_PX, PublicAlbumOfferBar } from '../../public/PublicAlbumOfferBar';
 import { MediaViewer } from './MediaViewer';
@@ -66,6 +68,8 @@ export type ViewerDetailPanelSlotProps<TItem> = {
 
 export type MediaItemViewerScreenProps<TItem extends ViewerScreenItem> = {
   mediaId: string | undefined;
+  /** The collection next/prev walk, derived by the route from its URL. */
+  gallerySource: GallerySource;
   mediaItem: TItem | undefined;
   /** Shown instead of the viewer while there is no item: loading, error or not found. */
   unresolvedView: ReactNode;
@@ -82,12 +86,12 @@ export type MediaItemViewerScreenProps<TItem extends ViewerScreenItem> = {
   getImageAlt: (mediaItem: TItem) => string;
   /** When false, the mobile action bar has no React button (the public viewer is read-only). */
   canReact: boolean;
-  /** Mobile stage close button: always, or only when there is a gallery to go back to. */
+  /** Mobile stage close button: always, or only when there is an in-app page to go back to. */
   mobileCloseButton: 'always' | 'withGallery';
   /**
    * Signup offer, shown only when the viewer is the front door: a link to a single photo or
-   * a direct load of a photo URL. Arriving from a gallery she has already passed that page's
-   * offer, so the stage keeps its full height.
+   * a direct load of a photo URL. Arriving from inside the app (the gallery) she has already
+   * passed that page's offer, so the stage keeps its full height.
    */
   frontDoorOffer?: ViewerOffer;
   renderDetailPanel: (slot: ViewerDetailPanelSlotProps<TItem>) => ReactNode;
@@ -100,6 +104,7 @@ export type MediaItemViewerScreenProps<TItem extends ViewerScreenItem> = {
  */
 export const MediaItemViewerScreen = <TItem extends ViewerScreenItem>({
   mediaId,
+  gallerySource,
   mediaItem,
   unresolvedView,
   detail,
@@ -112,7 +117,11 @@ export const MediaItemViewerScreen = <TItem extends ViewerScreenItem>({
 }: MediaItemViewerScreenProps<TItem>) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const galleryIds = (location.state as MediaItemLocationState | undefined)?.mediaGalleryIds;
+  const galleryIds = useGalleryIds(gallerySource);
+  // Whether there is an in-app page behind this one (the same test handleDismissScreen uses).
+  // The URL now always names a gallery, so "has navigation" no longer means "came from the
+  // grid"; this is what decides the front-door offer and the public mobile close button.
+  const openedFromInApp = ((window.history.state as { idx?: number } | undefined)?.idx ?? 0) > 0;
 
   usePollWhileProcessing(detail.query, mediaItem?.status);
 
@@ -216,7 +225,9 @@ export const MediaItemViewerScreen = <TItem extends ViewerScreenItem>({
     queryContext: detail.context,
   });
 
-  const offer = galleryNavigation.enabled ? undefined : frontDoorOffer;
+  const offer = openedFromInApp ? undefined : frontDoorOffer;
+  const canPrevious = galleryNavigation.enabled && galleryNavigation.previousId != null;
+  const canNext = galleryNavigation.enabled && galleryNavigation.nextId != null;
 
   const handleMediaNavigate = useCallback(
     (direction: NavigateDirection) => {
@@ -230,12 +241,16 @@ export const MediaItemViewerScreen = <TItem extends ViewerScreenItem>({
         return;
       }
 
-      void navigate(buildItemPath(nextTarget), {
-        replace: true,
-        state: { mediaGalleryIds: galleryIds },
-      });
+      // Replace, so back/close still return to where the viewer was opened from. The search
+      // params carry the gallery source (album + view), so they travel with every step.
+      void navigate(
+        { pathname: buildItemPath(nextTarget), search: location.search },
+        {
+          replace: true,
+        },
+      );
     },
-    [buildItemPath, galleryIds, navigate, galleryNavigation],
+    [buildItemPath, location.search, navigate, galleryNavigation],
   );
 
   const neighborPrefetch =
@@ -278,9 +293,10 @@ export const MediaItemViewerScreen = <TItem extends ViewerScreenItem>({
             mediaItemId={mediaItem.id}
             onClose={handleClose}
             onEscape={handleEscape}
-            showCloseButton={mobileCloseButton === 'always' || galleryNavigation.enabled}
+            showCloseButton={mobileCloseButton === 'always' || openedFromInApp}
             onNavigate={handleMediaNavigate}
-            canNavigate={galleryNavigation.enabled}
+            canPrevious={canPrevious}
+            canNext={canNext}
             escapeConsumedRef={mediaViewerEscapeConsumedRef}
             mobileChrome={{
               onOpenInfoSheet: handleOpenInfoSheet,
