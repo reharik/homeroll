@@ -4,6 +4,7 @@ type PublicAlbum implements Node {
   owner: Owner
   coverMedia: PublicMediaItem
   items(input: PublicAlbumItemsInput!): PublicAlbumItemCollectionPayload!
+  mediaItemIds(input: PublicAlbumItemsInput!): PublicAlbumMediaItemIdCollectionPayload!
   comments(input: CommentsInput!): CommentCollectionPayload!
   itemCount: Int!
   operations: [Operation!]!
@@ -15,6 +16,12 @@ input PublicAlbumItemsInput {
 
 type PublicAlbumItemCollectionPayload {
   nodes: [PublicAlbumItem!]!
+  totalCount: Int!
+  pageInfo: PageInfo!
+}
+
+type PublicAlbumMediaItemIdCollectionPayload {
+  nodes: [String!]!
   totalCount: Int!
   pageInfo: PageInfo!
 }

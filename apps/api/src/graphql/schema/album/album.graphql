@@ -9,6 +9,7 @@ type Album implements ViewableItem & Node {
   ownerFirstName: String
   ownerLastName: String
   items(input: ViewerAlbumItemsInput!): AlbumItemCollectionPayload!
+  mediaItemIds(input: ViewerAlbumItemsInput!): AlbumMediaItemIdCollectionPayload!
   comments(input: CommentsInput!): CommentCollectionPayload!
   resolveShareRecipients(emails: [String!]!): ResolveShareRecipientsResponse!
   operations: [Operation!]!
@@ -93,6 +94,12 @@ input AlbumItemCollectionInput {
 
 type AlbumItemCollectionPayload {
   nodes: [AlbumItem!]!
+  totalCount: Int!
+  pageInfo: PageInfo!
+}
+
+type AlbumMediaItemIdCollectionPayload {
+  nodes: [String!]!
   totalCount: Int!
   pageInfo: PageInfo!
 }

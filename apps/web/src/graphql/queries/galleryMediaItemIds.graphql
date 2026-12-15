@@ -1,0 +1,36 @@
+# The media viewer's own ordered id lists, one per gallery source. Fetched with
+# fetchPolicy 'no-cache' so they never touch the grids' paginated cache entries. The
+# server ignores pageInfo here and always returns the whole list (up to 10,000).
+
+query ViewerLibraryMediaItemIds($collectionInfo: MediaItemCollectionInput!) {
+  viewer {
+    id
+    mediaItemIds(input: { collectionInfo: $collectionInfo }) {
+      nodes
+    }
+  }
+}
+
+query ViewerAlbumMediaItemIds($albumId: ID!, $collectionInfo: AlbumItemCollectionInput!) {
+  viewer {
+    id
+    album(id: $albumId) {
+      id
+      mediaItemIds(input: { collectionInfo: $collectionInfo }) {
+        nodes
+      }
+    }
+  }
+}
+
+query PublicAlbumMediaItemIds($collectionInfo: PublicAlbumItemCollectionInput!) {
+  publicAccess {
+    id
+    album {
+      id
+      mediaItemIds(input: { collectionInfo: $collectionInfo }) {
+        nodes
+      }
+    }
+  }
+}

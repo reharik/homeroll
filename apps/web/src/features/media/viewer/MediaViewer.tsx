@@ -35,7 +35,10 @@ export type MediaViewerProps = {
   showCloseButton?: boolean;
   onClose: () => void;
   onNavigate: (direction: NavigateDirection) => void;
-  canNavigate: boolean;
+  /** False on the first item of the gallery, or when there is no gallery to walk. */
+  canPrevious: boolean;
+  /** False on the last item of the gallery, or when there is no gallery to walk. */
+  canNext: boolean;
   escapeConsumedRef?: MutableRefObject<(() => boolean) | null>;
   /** Window Escape — defaults to {@link onClose} when omitted. */
   onEscape?: () => void;
@@ -70,7 +73,8 @@ export const MediaViewer = ({
   onClose,
   showCloseButton = true,
   onNavigate,
-  canNavigate = false,
+  canPrevious = false,
+  canNext = false,
   escapeConsumedRef,
   onEscape,
   mobileChrome,
@@ -110,6 +114,8 @@ export const MediaViewer = ({
 
   useMediaViewerKeyboard({
     onNavigate,
+    canPrevious,
+    canNext,
     escapeConsumedRef,
     onEscape: onEscape ?? onClose,
   });
@@ -144,7 +150,8 @@ export const MediaViewer = ({
 
   const { gestureHandlers, cancelPendingTap } = useMobileViewerGestures({
     enabled: mobileGesturesEnabled && (mobileChrome?.activeSheet ?? 'none') === 'none',
-    canNavigate,
+    canPrevious,
+    canNext,
     zoomActive,
     onNavigate,
     onDismiss: onClose,
@@ -197,10 +204,15 @@ export const MediaViewer = ({
             onOpenCommentSheet={mobileChrome.onOpenCommentSheet}
             download={mobileChrome.download}
           />
-        ) : !canNavigate ? (
+        ) : !canPrevious && !canNext ? (
           <MediaViewerSingle media={media} />
         ) : (
-          <MediaViewerDesktopNav media={media} onNavigate={onNavigate} canNavigate={canNavigate} />
+          <MediaViewerDesktopNav
+            media={media}
+            onNavigate={onNavigate}
+            canPrevious={canPrevious}
+            canNext={canNext}
+          />
         )}
       </ViewerShell>
     </ViewerRoot>

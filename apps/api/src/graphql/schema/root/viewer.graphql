@@ -11,6 +11,7 @@ type Viewer {
   album(id: ID!): Album
   mediaItem(id: ID!): MediaItem
   mediaItems(input: ViewerMediaItemsInput!): MediaItemCollectionPayload!
+  mediaItemIds(input: ViewerMediaItemsInput!): MediaItemIdCollectionPayload!
   processingMediaItemIds: [ID!]!
   deleteAlbum(input: DeleteAlbumInput!): DeleteAlbumResponse!
   sharedWithMeAlbums(input: ViewerSharedWithMeAlbumsInput!): SharedWithMeAlbumCollectionPayload!
@@ -72,6 +73,12 @@ input MediaItemCollectionInput {
 
 type MediaItemCollectionPayload {
   nodes: [MediaItem!]!
+  totalCount: Int!
+  pageInfo: PageInfo!
+}
+
+type MediaItemIdCollectionPayload {
+  nodes: [String!]!
   totalCount: Int!
   pageInfo: PageInfo!
 }

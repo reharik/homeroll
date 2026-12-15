@@ -1,10 +1,11 @@
 import { useApolloClient, useQuery } from '@apollo/client/react';
-import { AlbumItemSortBy, EntityType, InAppNotificationType, SortDir } from '@packages/contracts';
+import { EntityType, InAppNotificationType, SortDir } from '@packages/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { AlbumSection } from '../features/albums/AlbumSection';
 import type { AlbumGroupBy } from '../features/albums/AlbumSectionMetadata';
+import { albumViewSort, parseAlbumView, withAlbumView } from '../features/albums/albumViewParams';
 import {
   mediaGridRestorationKeys,
   useRestoreAwareFetchPolicy,
@@ -36,10 +37,6 @@ import { useProcessingMediaItems } from '../hooks/useProcessingMediaItems';
 import { NotFoundState } from '../ui/NotFoundState';
 import { Toast } from '../ui/Toast';
 
-/** URL search params for the album view; defaults (ungrouped, newest first) are omitted. */
-const GROUP_PARAM = 'group';
-const SORT_PARAM = 'sort';
-
 export const AlbumScreen = () => {
   const { albumId } = useParams<{ albumId: string }>();
   const [addAlbumItemModalOpen, setAddAlbumItemModalOpen] = useState(false);
@@ -57,42 +54,22 @@ export const AlbumScreen = () => {
   // query variables, so back navigation remounts with the same view — and therefore reads the
   // same cached list (Album.items is keyed by sort) and can take the serve-from-cache path.
   const [searchParams, setSearchParams] = useSearchParams();
-  const groupBy: AlbumGroupBy =
-    searchParams.get(GROUP_PARAM) === 'takenDate' ? 'takenDate' : 'ungrouped';
-  const sortDir: SortDir = searchParams.get(SORT_PARAM) === 'asc' ? SortDir.asc : SortDir.desc;
+  const { groupBy, sortDir } = parseAlbumView(searchParams);
 
   const handleGroupByChange = useCallback(
     (next: AlbumGroupBy): void => {
-      setSearchParams(
-        (prev) => {
-          const params = new URLSearchParams(prev);
-          if (next === 'ungrouped') {
-            params.delete(GROUP_PARAM);
-          } else {
-            params.set(GROUP_PARAM, next);
-          }
-          return params;
-        },
-        { replace: true },
-      );
+      setSearchParams((prev) => withAlbumView(prev, { ...parseAlbumView(prev), groupBy: next }), {
+        replace: true,
+      });
     },
     [setSearchParams],
   );
 
   const handleSortDirChange = useCallback(
     (next: SortDir): void => {
-      setSearchParams(
-        (prev) => {
-          const params = new URLSearchParams(prev);
-          if (next.equals(SortDir.desc)) {
-            params.delete(SORT_PARAM);
-          } else {
-            params.set(SORT_PARAM, 'asc');
-          }
-          return params;
-        },
-        { replace: true },
-      );
+      setSearchParams((prev) => withAlbumView(prev, { ...parseAlbumView(prev), sortDir: next }), {
+        replace: true,
+      });
     },
     [setSearchParams],
   );
@@ -103,8 +80,7 @@ export const AlbumScreen = () => {
         albumId: albumId ?? '',
         collectionInfo: {
           pageInfo: { limit, offset },
-          sortBy: groupBy === 'takenDate' ? AlbumItemSortBy.takenAt : AlbumItemSortBy.createdAt,
-          sortDir,
+          ...albumViewSort({ groupBy, sortDir }),
         },
       };
     },

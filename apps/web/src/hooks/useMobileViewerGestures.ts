@@ -29,7 +29,10 @@ const isInsideVideoPlayer = (target: EventTarget | null): boolean =>
 
 export type UseMobileViewerGesturesOptions = {
   enabled: boolean;
-  canNavigate: boolean;
+  /** Swipe right (to the previous item) is ignored when false. */
+  canPrevious: boolean;
+  /** Swipe left (to the next item) is ignored when false. */
+  canNext: boolean;
   /** When true, horizontal swipes are ignored (pan/zoom take over). */
   zoomActive: boolean;
   onNavigate: (direction: NavigateDirection) => void;
@@ -52,7 +55,8 @@ export type MobileViewerGestureHandlers = {
  */
 export const useMobileViewerGestures = ({
   enabled,
-  canNavigate,
+  canPrevious,
+  canNext,
   zoomActive,
   onNavigate,
   onDismiss,
@@ -125,10 +129,14 @@ export const useMobileViewerGestures = ({
       const moved = Math.hypot(dx, dy);
 
       if (!zoomActive && moved >= SWIPE_MIN_PX) {
-        if (absX >= absY * HORIZONTAL_BIAS && canNavigate) {
+        if (absX >= absY * HORIZONTAL_BIAS) {
+          // A horizontal swipe toward an end of the gallery does nothing (no wrap-around).
+          // It's still consumed as a swipe, not a tap, so it doesn't toggle the chrome.
           if (dx < 0) {
-            onNavigate('next');
-          } else {
+            if (canNext) {
+              onNavigate('next');
+            }
+          } else if (canPrevious) {
             onNavigate('previous');
           }
           return;
@@ -149,7 +157,16 @@ export const useMobileViewerGestures = ({
         onToggleChrome();
       }, SINGLE_TAP_DELAY_MS);
     },
-    [canNavigate, clearSingleTapTimer, enabled, onDismiss, onNavigate, onToggleChrome, zoomActive],
+    [
+      canNext,
+      canPrevious,
+      clearSingleTapTimer,
+      enabled,
+      onDismiss,
+      onNavigate,
+      onToggleChrome,
+      zoomActive,
+    ],
   );
 
   const onPointerCancel = useCallback(

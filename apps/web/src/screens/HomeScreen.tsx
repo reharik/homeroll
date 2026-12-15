@@ -1,6 +1,6 @@
 import { useQuery } from '@apollo/client/react';
-import { MediaItemSortBy, SortDir } from '@packages/contracts';
 import { useCallback } from 'react';
+import { LIBRARY_GALLERY_SORT } from '../features/gallery/gallerySource';
 import {
   mediaGridRestorationKeys,
   useRestoreAwareFetchPolicy,
@@ -20,8 +20,8 @@ export const HomeScreen = () => {
     (offset: number, limit: number = DEFAULT_PAGE_SIZE) => ({
       collectionInfo: {
         pageInfo: { limit, offset },
-        sortBy: MediaItemSortBy.takenAt,
-        sortDir: SortDir.desc,
+        // Shared with the media viewer, which walks the library in this same order.
+        ...LIBRARY_GALLERY_SORT,
       },
     }),
     [],

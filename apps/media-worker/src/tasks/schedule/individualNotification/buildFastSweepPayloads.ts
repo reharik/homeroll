@@ -39,9 +39,7 @@ export const build__BuildFastSweepPayloads = ({
     // only while exactly one worker process runs. A second worker would select
     // the same rows and double-send. Add SKIP LOCKED + a claim flip before
     // scaling out.
-    const rows = await systemAsyncNotificationRepository.claimIndividualNotifications(
-      config.debounceEmailWindowSeconds,
-    );
+    const rows = await systemAsyncNotificationRepository.claimIndividualNotifications(0);
     if (!rows.length) {
       return [];
     }

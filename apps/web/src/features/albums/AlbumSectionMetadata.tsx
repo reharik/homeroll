@@ -331,10 +331,9 @@ export const AlbumSectionMetadata = ({
               selectable={false}
               selectionActive={false}
               columnCounts={PICKER_GRID_COLUMNS}
-              renderItem={(item, ctx) => (
+              renderItem={(item) => (
                 <MediaGridTile
                   item={item.mediaItem}
-                  mediaGalleryIds={ctx.mediaGalleryIds}
                   canReact={false}
                   tileFit="contain"
                   disableTileNavigation

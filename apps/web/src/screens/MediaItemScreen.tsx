@@ -1,6 +1,7 @@
 import { useQuery } from '@apollo/client/react';
-import { useCallback, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useCallback, useMemo, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { gallerySourceFromSearchParams } from '../features/gallery/gallerySource';
 import { MediaItemDetailPanel } from '../features/media/MediaItemDetailPanel';
 import { MediaItemViewerScreen } from '../features/media/viewer/MediaItemViewerScreen';
 import { ViewerMediaItemDetailDocument } from '../graphql/generated/types';
@@ -16,6 +17,9 @@ const getImageAlt = (mediaItem: MediaItemDetailVM): string =>
 
 export const MediaItemScreen = () => {
   const { mediaId } = useParams<{ mediaId: string }>();
+  // `?album=<id>[&group&sort]` → that album in that view; no `album` → the library.
+  const [searchParams] = useSearchParams();
+  const gallerySource = useMemo(() => gallerySourceFromSearchParams(searchParams), [searchParams]);
 
   const query = useQuery(ViewerMediaItemDetailDocument, {
     variables: { mediaItemId: mediaId ?? '' },
@@ -46,6 +50,7 @@ export const MediaItemScreen = () => {
       {showSaveToast ? <Toast onDismiss={() => setShowSaveToast(false)} /> : null}
       <MediaItemViewerScreen
         mediaId={mediaId}
+        gallerySource={gallerySource}
         mediaItem={mediaItem}
         unresolvedView={isNotFound ? <NotFoundState /> : content}
         detail={{ query, document: ViewerMediaItemDetailDocument, typename: 'MediaItem' }}

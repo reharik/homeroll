@@ -21,6 +21,33 @@ const albumResolvers: Resolvers = {
 
       return { ...albumItemsResult, pageInfo: collectionInfo.pageInfo };
     }),
+    mediaItemIds: authenticatedReadResolver(async (album, { input }, ctx) => {
+      if (input.collectionInfo.sortBy == undefined || input.collectionInfo.sortDir == undefined) {
+        throw new Error('Invalid collection input: enum revival failed');
+      }
+
+      const collectionInfo = {
+        pageInfo: {
+          // There is a lot of infrastructure around the collectionInfo signature
+          // so I'm not going to change it for these calls, but I will ignore the
+          // limit parameter, because it should not be less than 10k.
+          limit: 10000,
+          // the point of this resolver is to get all the ids for a collection
+          // while mimicking the sort of the grid parent. It shouldn't be paged.
+          offset: 0,
+        },
+        sortBy: input.collectionInfo.sortBy,
+        sortDir: input.collectionInfo.sortDir,
+      };
+
+      const albumItemsResult =
+        await ctx.readServices.viewerAlbumReadService.getViewableAlbumMediaItemIds({
+          albumId: album.id,
+          collectionInfo,
+        });
+
+      return { ...albumItemsResult, pageInfo: collectionInfo.pageInfo };
+    }),
     albumMembers: authenticatedReadResolver(async (album, { input }, ctx) => {
       const collectionInfo = standardizeCollectionInput<AlbumMemberSortBy>(input.collectionInfo);
 

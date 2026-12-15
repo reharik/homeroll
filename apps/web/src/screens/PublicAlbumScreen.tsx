@@ -1,8 +1,8 @@
 import { useQuery } from '@apollo/client/react';
-import { AlbumItemSortBy, SortDir } from '@packages/contracts';
 import { useCallback, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
+import { PUBLIC_ALBUM_GALLERY_SORT } from '../features/gallery/gallerySource';
 import {
   mediaGridRestorationKeys,
   useRestoreAwareFetchPolicy,
@@ -22,8 +22,8 @@ export const PublicAlbumScreen = () => {
     (offset: number, limit: number = DEFAULT_PAGE_SIZE) => ({
       collectionInfo: {
         pageInfo: { limit, offset },
-        sortBy: AlbumItemSortBy.orderIndex,
-        sortDir: SortDir.asc,
+        // Shared with the media viewer, which walks the public album in this same order.
+        ...PUBLIC_ALBUM_GALLERY_SORT,
       },
     }),
     [],

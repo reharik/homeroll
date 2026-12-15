@@ -25,6 +25,7 @@ import { ShareAlbumModal } from '../sharing/shareAlbum/ShareAlbumModal';
 import { ShellNavIconButton } from '../shell/ShellNavIconButton';
 import { AddToAlbumHeaderButton } from './AddToAlbumHeaderButton';
 import { AlbumSectionMetadata, type AlbumGroupBy } from './AlbumSectionMetadata';
+import { buildAlbumMediaItemPath } from './albumViewParams';
 
 const META_COMPACT_AFTER_SCROLL_PX = 32;
 
@@ -168,6 +169,13 @@ export const AlbumSection = ({
     setMetaCompact(false);
   }, [groupBy, sortDir]);
 
+  // The viewer reads its source from the URL: the album plus this grid's view, so it can
+  // walk the album's ids in the same order as the tiles.
+  const buildTileHref = useCallback(
+    (itemId: string): string => buildAlbumMediaItemPath(itemId, album.id, { groupBy, sortDir }),
+    [album.id, groupBy, sortDir],
+  );
+
   const takenDateSections = useMemo(() => albumTakenDateSections(albumItems), [albumItems]);
 
   const groupedSections = useMemo(
@@ -282,10 +290,10 @@ export const AlbumSection = ({
               groupedSections={groupedSections}
               scrollRootRef={albumScrollRef}
               scrollRestorationKey={mediaGridRestorationKeys.album(album.id)}
-              renderItem={(item, ctx) => (
+              renderItem={(item) => (
                 <MediaGridTile
                   item={item.mediaItem}
-                  mediaGalleryIds={ctx.mediaGalleryIds}
+                  buildTileHref={buildTileHref}
                   canReact
                   onReactionsRefetch={reloadData}
                   hasUnseen={isTargetUnseen(EntityType.mediaItem, item.mediaItem.id)}

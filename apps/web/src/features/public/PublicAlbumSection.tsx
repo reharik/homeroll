@@ -107,10 +107,9 @@ export const PublicAlbumSection = ({
               selectable={false}
               selectionActive={false}
               columnCounts={ALBUM_GRID_COLUMNS}
-              renderItem={(item, ctx) => (
+              renderItem={(item) => (
                 <MediaGridTile
                   item={item.mediaItem}
-                  mediaGalleryIds={ctx.mediaGalleryIds}
                   canReact={false}
                   buildTileHref={buildTileHref}
                 />

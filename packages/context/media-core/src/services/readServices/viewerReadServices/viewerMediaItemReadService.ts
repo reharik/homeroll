@@ -8,6 +8,7 @@ export interface ViewerMediaItemReadService extends ReadServiceBase {
   listMediaItems: (
     collectionInfo: MediaItemCollectionInfo,
   ) => Promise<PagedList<MediaItemProjection>>;
+  listMediaItemIds: (collectionInfo: MediaItemCollectionInfo) => Promise<PagedList<string>>;
   getMediaItemForViewer: (args: {
     mediaItemId: EntityId;
   }) => Promise<MediaItemProjection | undefined>;
@@ -38,6 +39,19 @@ export const build__ViewerMediaItemReadService = ({
       totalCount: dbMediaItemsResult.totalCount,
     };
   };
+  const listMediaItemIds = async (
+    collectionInfo: MediaItemCollectionInfo,
+  ): Promise<PagedList<string>> => {
+    const dbMediaItemsResult = await mediaItemReadRepository.listForViewer({
+      viewerId,
+      collectionInfo,
+    });
+
+    return {
+      nodes: dbMediaItemsResult.nodes.map((x) => x.id),
+      totalCount: dbMediaItemsResult.totalCount,
+    };
+  };
   const getMediaItemForViewer = async ({
     mediaItemId,
   }: {
@@ -56,6 +70,7 @@ export const build__ViewerMediaItemReadService = ({
   };
   return {
     listMediaItems,
+    listMediaItemIds,
     getMediaItemForViewer,
     getProcessingMediaItemsIds,
   };

@@ -18,6 +18,10 @@ export interface PublicAlbumReadService extends PublicReadServiceBase {
     albumId: string;
     collectionInfo: PublicAlbumItemCollectionInfo;
   }) => Promise<PagedList<PublicAlbumItemProjection>>;
+  getViewableAlbumMediaItemIds: (args: {
+    albumId: string;
+    collectionInfo: PublicAlbumItemCollectionInfo;
+  }) => Promise<PagedList<string>>;
 }
 
 type PublicAlbumReadServiceDeps = {
@@ -107,6 +111,25 @@ export const build__PublicAlbumReadService = ({
       );
       return {
         nodes,
+        totalCount: albumItemsResult.totalCount,
+      };
+    },
+    getViewableAlbumMediaItemIds: async ({
+      albumId,
+      collectionInfo,
+    }: {
+      albumId: string;
+      collectionInfo: PublicAlbumItemCollectionInfo;
+    }): Promise<PagedList<string>> => {
+      const albumItemsResult = await albumItemReadRepository.listAlbumItemsForPublicLink({
+        albumId,
+        publicLinkId,
+        collectionInfo,
+      });
+      const ids = albumItemsResult.nodes.map((x) => x.mediaItemId);
+
+      return {
+        nodes: ids,
         totalCount: albumItemsResult.totalCount,
       };
     },

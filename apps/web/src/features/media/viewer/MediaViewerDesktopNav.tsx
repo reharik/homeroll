@@ -7,13 +7,15 @@ import { NavigateDirection } from './mediaViewerTypes';
 type MediaViewerDesktopNavProps = {
   media: ReactNode;
   onNavigate: (direction: NavigateDirection) => void;
-  canNavigate: boolean;
+  canPrevious: boolean;
+  canNext: boolean;
 };
 
 export const MediaViewerDesktopNav = ({
   media,
   onNavigate,
-  canNavigate,
+  canPrevious,
+  canNext,
 }: MediaViewerDesktopNavProps) => {
   return (
     <DesktopNavLayout>
@@ -21,7 +23,7 @@ export const MediaViewerDesktopNav = ({
         <DesktopNavMarginButton
           type="button"
           aria-label="Previous image"
-          disabled={!canNavigate}
+          disabled={!canPrevious}
           $side="start"
           onClick={() => onNavigate('previous')}
         >
@@ -33,7 +35,7 @@ export const MediaViewerDesktopNav = ({
         <DesktopNavMarginButton
           type="button"
           aria-label="Next image"
-          disabled={!canNavigate}
+          disabled={!canNext}
           $side="end"
           onClick={() => onNavigate('next')}
         >

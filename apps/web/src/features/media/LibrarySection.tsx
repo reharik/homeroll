@@ -214,10 +214,9 @@ export const LibrarySection = ({ nodes, paging, reloadData }: LibrarySectionProp
               selectionActive={selectionCount > 0}
               columnCounts={LIBRARY_GRID_COLUMNS}
               groupedSections={groupedSections}
-              renderItem={(item, ctx) => (
+              renderItem={(item) => (
                 <MediaGridTile
                   item={item}
-                  mediaGalleryIds={ctx.mediaGalleryIds}
                   canReact
                   onReactionsRefetch={reloadData}
                   hasUnseen={isTargetUnseen(EntityType.mediaItem, item.id)}

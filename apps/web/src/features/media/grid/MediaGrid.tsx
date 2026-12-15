@@ -12,14 +12,10 @@ import type { MultiSelectProps } from './types';
 import { GridMediaItem } from './types';
 import { useMediaGridScrollRestoration } from './useMediaGridScrollRestoration';
 
-export type MediaGridRenderContext = {
-  mediaGalleryIds: string[];
-};
-
 type MediaGridProps<T extends ViewableItemVM> = {
   nodes: T[];
   getMediaItem?: (item: T) => GridMediaItem | undefined;
-  renderItem: (item: T, ctx: MediaGridRenderContext) => ReactNode;
+  renderItem: (item: T) => ReactNode;
   multiSelectProps: MultiSelectProps;
   selectableActions?: GalleryActionItems[];
   selectable?: boolean;
@@ -67,10 +63,6 @@ export const MediaGrid = <T extends ViewableItemVM>({
     nodeCount: nodes.length,
     paging,
   });
-  const orderedMediaIds = useMemo(
-    () => nodes.map((node) => getMediaItem(node)?.id).filter((id): id is string => id != null),
-    [nodes, getMediaItem],
-  );
   const { sentinelRef } = useInfiniteScroll({
     ...(paging
       ? paging
@@ -115,7 +107,7 @@ export const MediaGrid = <T extends ViewableItemVM>({
             dimUnselectedTiles={dimUnselectedTiles}
             showSelectionToggle={showSelectionToggle}
           >
-            {renderItem(item, { mediaGalleryIds: orderedMediaIds })}
+            {renderItem(item)}
           </MediaGridSelectableItem>
         );
       })}
