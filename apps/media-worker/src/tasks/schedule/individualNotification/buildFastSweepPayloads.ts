@@ -24,7 +24,6 @@ export const build__BuildFastSweepPayloads = ({
   logger,
   systemAsyncNotificationRepository,
   systemUserRepository,
-  config,
   fastSweepNotificationStrategies,
 }: BuildFastSweepPayloadsDeps): BuildFastSweepPayloads => {
   const hydrateUsers = async (rows: AsyncNotification[]) => {
