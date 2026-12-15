@@ -1,3 +1,4 @@
+import { MediaItemStatus } from '@packages/contracts';
 import { Knex } from 'knex';
 
 export const withAlbumItemCount =
@@ -10,6 +11,11 @@ export const withAlbumItemCount =
         // worker's email path rendered "36" + 0 as "360 photos". The ::int cast is kept
         // so itemCount stays a number even on a connection that skips the parser.
         .select(db.raw('count(*)::int'))
+        .join('mediaItem as mi', (join) => {
+          join
+            .on('album_item.mediaItemId', 'mi.id')
+            .andOnVal('mi.status', MediaItemStatus.ready.value);
+        })
         .whereRaw('album_item.album_id = album.id') // correlate to the outer album row
         .as('itemCount'),
     );
