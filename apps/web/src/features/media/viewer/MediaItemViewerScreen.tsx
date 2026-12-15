@@ -158,7 +158,12 @@ export const MediaItemViewerScreen = <TItem extends ViewerScreenItem>({
 
   /** Terminal dismiss — {@link handleClose} ends here unless the panel intercepts it. */
   const handleDismissScreen = useCallback((): void => {
-    void navigate(-1);
+    const idx = (window.history.state as { idx?: number } | undefined)?.idx ?? 0;
+    if (idx > 0) {
+      void navigate(-1);
+    } else {
+      void navigate('/', { replace: true });
+    }
   }, [navigate]);
 
   const handleClose = useCallback((): void => {
