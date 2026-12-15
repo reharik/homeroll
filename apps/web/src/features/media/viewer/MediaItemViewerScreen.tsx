@@ -26,10 +26,6 @@ import type {
   ViewerDownload,
 } from './mediaViewerTypes';
 
-export type MediaItemLocationState = {
-  mediaGalleryIds?: string[];
-};
-
 /** The viewer's mobile layout breakpoint (matches MediaViewer / the detail panel). */
 const VIEWER_MOBILE_MAX_WIDTH_PX = 968;
 

@@ -27,7 +27,6 @@ export type MediaGridTileItem = {
 
 export type MediaGridTileProps = {
   item: MediaGridTileItem;
-  mediaGalleryIds: string[];
   canReact?: boolean;
   onReactionsRefetch?: () => void;
   onBeforeNavigate?: (itemId: string) => void;
@@ -56,7 +55,6 @@ export type MediaGridTileProps = {
 
 export const MediaGridTile = ({
   item,
-  mediaGalleryIds,
   canReact = false,
   onReactionsRefetch,
   burstCount,
@@ -149,7 +147,6 @@ export const MediaGridTile = ({
       ) : (
         <ThumbLink
           to={to}
-          state={{ mediaGalleryIds }}
           $contain={isContain}
           $chrome={showCardChrome}
           onClick={() => (onBeforeNavigate ? onBeforeNavigate(item.id) : undefined)}

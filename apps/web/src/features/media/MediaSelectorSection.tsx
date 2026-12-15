@@ -75,10 +75,9 @@ export const MediaSelectorSection = ({
               tileGap="3px"
               dimUnselectedTiles={selectionCount > 0}
               columnCounts={PICKER_GRID_COLUMNS}
-              renderItem={(item, ctx) => (
+              renderItem={(item) => (
                 <MediaGridTile
                   item={item}
-                  mediaGalleryIds={ctx.mediaGalleryIds}
                   canReact={false}
                   showReactions={false}
                   showCardChrome={false}

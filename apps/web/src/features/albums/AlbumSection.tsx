@@ -290,10 +290,9 @@ export const AlbumSection = ({
               groupedSections={groupedSections}
               scrollRootRef={albumScrollRef}
               scrollRestorationKey={mediaGridRestorationKeys.album(album.id)}
-              renderItem={(item, ctx) => (
+              renderItem={(item) => (
                 <MediaGridTile
                   item={item.mediaItem}
-                  mediaGalleryIds={ctx.mediaGalleryIds}
                   buildTileHref={buildTileHref}
                   canReact
                   onReactionsRefetch={reloadData}
