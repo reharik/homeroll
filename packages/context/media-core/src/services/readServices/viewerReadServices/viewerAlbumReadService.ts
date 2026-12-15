@@ -45,6 +45,10 @@ export interface ViewerAlbumReadService extends ReadServiceBase {
     albumId: string;
     collectionInfo: AlbumItemCollectionInfo;
   }) => Promise<PagedList<AlbumItemProjection>>;
+  getViewableAlbumMediaItemIds: (args: {
+    albumId: string;
+    collectionInfo: AlbumItemCollectionInfo;
+  }) => Promise<PagedList<string>>;
   getAlbumMembersForAlbum: (args: {
     albumId: string;
     collectionInfo: AlbumMemberCollectionInfo;
@@ -194,6 +198,26 @@ export const build__ViewerAlbumReadService = ({
       );
       return {
         nodes,
+        totalCount: albumItemsResult.totalCount,
+      };
+    },
+
+    getViewableAlbumMediaItemIds: async ({
+      albumId,
+      collectionInfo,
+    }: {
+      albumId: string;
+      collectionInfo: AlbumItemCollectionInfo;
+    }): Promise<PagedList<string>> => {
+      const albumItemsResult = await albumItemReadRepository.getViewableAlbumItemsForViewer({
+        albumId,
+        viewerId,
+        collectionInfo,
+      });
+      const ids = albumItemsResult.nodes.map((x) => x.mediaItemId);
+
+      return {
+        nodes: ids,
         totalCount: albumItemsResult.totalCount,
       };
     },

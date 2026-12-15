@@ -53,7 +53,10 @@ const viewerResolvers: Pick<Resolvers, 'Query' | 'Viewer'> = {
 
       const collectionInfo = {
         pageInfo: {
-          limit: Math.min(input.collectionInfo.pageInfo.limit ?? 100, 10000),
+          // There is a lot of infrastructure around the collectionInfo signature
+          // so I'm not going to change it for these calls, but I will ignore the
+          // limit parameter, because it should not be less than 10k.
+          limit: 10000,
           // the point of this resolver is to get all the ids for a collection
           // while mimicking the sort of the grid parent. It shouldn't be paged.
           offset: 0,
