@@ -46,6 +46,30 @@ const viewerResolvers: Pick<Resolvers, 'Query' | 'Viewer'> = {
         pageInfo: collectionInfo.pageInfo,
       };
     }),
+    mediaItemIds: authenticatedReadResolver(async (_parent, { input }, ctx) => {
+      if (input.collectionInfo.sortBy == undefined || input.collectionInfo.sortDir == undefined) {
+        throw new Error('Invalid collection input: enum revival failed');
+      }
+
+      const collectionInfo = {
+        pageInfo: {
+          limit: Math.min(input.collectionInfo.pageInfo.limit ?? 100, 10000),
+          // the point of this resolver is to get all the ids for a collection
+          // while mimicking the sort of the grid parent. It shouldn't be paged.
+          offset: 0,
+        },
+        sortBy: input.collectionInfo.sortBy,
+        sortDir: input.collectionInfo.sortDir,
+      };
+      const mediaItemsResult =
+        await ctx.readServices.viewerMediaItemReadService.listMediaItemIds(collectionInfo);
+
+      return {
+        nodes: mediaItemsResult.nodes,
+        totalCount: mediaItemsResult.totalCount,
+        pageInfo: collectionInfo.pageInfo,
+      };
+    }),
     processingMediaItemIds: authenticatedReadResolver(async (_parent, _args, ctx) => {
       return ctx.readServices.viewerMediaItemReadService.getProcessingMediaItemsIds();
     }),
