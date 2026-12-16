@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the Homeroll tripwire nightly, after the database backup
+
+[Timer]
+# The backup starts at 08:30 with up to 5 min of random delay.
+OnCalendar=*-*-* 09:15:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
