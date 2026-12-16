@@ -6,6 +6,7 @@
   "display": "standalone",
   "background_color": "#FAFAF7",
   "theme_color": "#F5F1E9",
+  "launch_handler": { "client_mode": "navigate-existing" },
   "icons": [
     {
       "src": "/icon-192.png",
