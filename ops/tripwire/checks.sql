@@ -93,8 +93,10 @@ from (select album_id, count(*) c from album_item group by 1) x;
 -- counts: Photo-and-share pairs with no grant row
 -- alert_at: 1
 -- ticket: HR-134
--- A USER grantee gets no grant row for photos they own themselves
--- (resolveAuthorizations.ts, granteeIsOwner), so those are not missing.
+-- Two cases are not missing. A USER grantee gets no grant row for photos they
+-- own themselves (resolveAuthorizations.ts, granteeIsOwner). A grantee who has
+-- not signed up yet (PENDING) has no grant rows until they do; seen on prod
+-- 2026-12-16.
 select count(*)
 from access_grant ag
 join album_item ai on ai.album_id = ag.album_id
@@ -102,6 +104,10 @@ join media_item mi on mi.id = ai.media_item_id
 where ag.revoked_at is null
   and (ag.expires_at is null or ag.expires_at > now())
   and not (ag.kind = 'USER' and ag.granted_to_user = mi.owner_id)
+  and not exists (
+    select 1 from "user" gu
+    where gu.id = ag.granted_to_user and upper(gu.user_status) = 'PENDING'
+  )
   and not exists (
     select 1 from "grant" g
     where g.access_grant_id = ag.id and g.media_item_id = ai.media_item_id
