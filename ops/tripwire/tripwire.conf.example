@@ -1,0 +1,9 @@
+# Settings for homeroll-tripwire.sh. Install as /etc/homeroll-tripwire.conf,
+# root-owned, mode 0600. Sourced as shell. Never commit the real one.
+PG_CONTAINER="betaname-prod-db-1"
+PG_USER="tripwire_ro"
+PG_DB="photo-app"
+HEALTHCHECK_URL=""
+# Optional, these are the defaults:
+# CHECKS_FILE="/usr/local/share/homeroll-tripwire/checks.sql"
+# STATEMENT_TIMEOUT="60s"

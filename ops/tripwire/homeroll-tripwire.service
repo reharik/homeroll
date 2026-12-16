@@ -1,0 +1,10 @@
+[Unit]
+Description=Homeroll tripwire: nightly checks on deferred decisions
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/homeroll-tripwire.sh
+# Each query has its own 60s statement_timeout; this bounds the whole run.
+TimeoutStartSec=15min
