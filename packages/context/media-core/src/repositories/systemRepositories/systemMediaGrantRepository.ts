@@ -31,12 +31,14 @@ export const build__SystemMediaGrantRepository = ({
 }: SystemMediaGrantRepositoryDeps): SystemMediaGrantRepository => ({
   hasActiveGrant: async (input: HasActiveGrantInput): Promise<boolean> => {
     if (input.viewerId) {
-      return exists(
+      const direct = await exists(
         database('grant')
           .where('media_item_id', input.mediaItemId)
           .where('granted_to_user', input.viewerId),
       );
+      if (direct) return true;
     }
+    if (!input.token) return false;
     return exists(
       database('accessGrant')
         .join('grant', 'accessGrant.id', 'grant.accessGrantId')
