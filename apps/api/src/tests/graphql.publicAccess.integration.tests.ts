@@ -17,13 +17,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import {
-  AlbumItemSortBy,
-  AlbumMemberRole,
-  MediaItemStatus,
-  MediaKind,
-  SortDir,
-} from '@packages/contracts';
+import { AlbumItemSortBy, SortDir } from '@packages/contracts';
 import type { TokenAccessReadRepository } from '@packages/media-core';
 import type { AwilixContainer } from 'awilix';
 import type { Knex } from 'knex';
@@ -32,6 +26,13 @@ import type { AppCradle } from '../di/generated/ioc-composed.js';
 import { createExecuteGraphQL } from './executeGQL';
 import { setupGraphqlIntegrationTests } from './graphqlIntegrationTestSetup';
 import type { IntegrationTestMediaStorage } from './integrationTestMediaStorage';
+import {
+  insertAlbumItem,
+  insertAlbumWithMember,
+  insertMaterializedGrant,
+  insertPublicLinkGrant,
+  insertReadyMediaItem,
+} from './publicLinkFixtures';
 import { resetIntegrationTestDb } from './resetDb';
 import { TEST_VIEWER_1_ID } from './testViewerIds';
 
@@ -103,118 +104,6 @@ describe('publicAccess query (integration)', () => {
     await resetIntegrationTestDb(database, undefined, () => integrationTestMediaStorage.clear());
   });
 
-  const now = () => new Date();
-
-  const insertAlbumWithMember = async (albumId: string, title: string): Promise<void> => {
-    const at = now();
-    await database('album').insert({
-      id: albumId,
-      title,
-      createdAt: at,
-      updatedAt: at,
-      createdBy: viewerId,
-      updatedBy: viewerId,
-    });
-    await database('albumMember').insert({
-      id: randomUUID(),
-      albumId,
-      userId: viewerId,
-      role: AlbumMemberRole.owner.value,
-      createdAt: at,
-      updatedAt: at,
-      createdBy: viewerId,
-      updatedBy: viewerId,
-    });
-  };
-
-  const insertReadyMediaItem = async (mediaItemId: string): Promise<void> => {
-    const at = now();
-    await database('mediaItem').insert({
-      id: mediaItemId,
-      ownerId: viewerId,
-      kind: MediaKind.photo.value,
-      mimeType: 'image/jpeg',
-      sizeBytes: 1,
-      width: 1,
-      height: 1,
-      status: MediaItemStatus.ready.value,
-      createdAt: at,
-      updatedAt: at,
-      createdBy: viewerId,
-      updatedBy: viewerId,
-    });
-  };
-
-  const insertAlbumItem = async (albumId: string, mediaItemId: string): Promise<string> => {
-    const at = now();
-    const id = randomUUID();
-    await database('albumItem').insert({
-      id,
-      albumId,
-      mediaItemId,
-      orderIndex: '1000000000000',
-      createdAt: at,
-      updatedAt: at,
-      createdBy: viewerId,
-      updatedBy: viewerId,
-    });
-    return id;
-  };
-
-  /**
-   * The public link itself: an album-scoped access_grant whose grantee is a token rather
-   * than a user — kind 'PUBLIC' under the discriminator model (migration 0024:
-   * granted_to_user NULL, link_token NOT NULL, kind NOT NULL with no default).
-   */
-  const insertPublicLinkGrant = async (
-    albumId: string,
-    overrides: { expiresAt?: Date; revokedAt?: Date } = {},
-  ): Promise<{ accessGrantId: string; linkToken: string }> => {
-    const at = now();
-    const accessGrantId = randomUUID();
-    const linkToken = `hashed-token-${randomUUID()}`;
-    await database('accessGrant').insert({
-      id: accessGrantId,
-      albumId,
-      mediaItemId: null,
-      grantedBy: viewerId,
-      grantedToUser: null,
-      linkToken,
-      kind: 'PUBLIC',
-      // OWNER: this seeds the canonical owner-minted link (0026 made origin NOT NULL).
-      origin: 'OWNER',
-      // COMMENT, not VIEW: the DB CHECK admits 'VIEW' but the domain Operation
-      // smart-enum has no such member, so revival throws on read. Mirror the client.
-      operations: ['COMMENT'],
-      expiresAt: overrides.expiresAt ?? null,
-      revokedAt: overrides.revokedAt ?? null,
-      createdAt: at,
-      updatedAt: at,
-      createdBy: viewerId,
-      updatedBy: viewerId,
-    });
-    return { accessGrantId, linkToken };
-  };
-
-  /**
-   * Materialized per-item grant. `getPublicMediaItem` joins through this, so an album
-   * item is only reachable as a single media item once its row exists.
-   */
-  const insertMaterializedGrant = async (
-    accessGrantId: string,
-    mediaItemId: string,
-  ): Promise<void> => {
-    await database('grant').insert({
-      id: randomUUID(),
-      mediaItemId,
-      accessGrantId,
-      grantedToUser: null,
-      // COMMENT, not VIEW — see insertPublicLinkGrant.
-      operations: ['COMMENT'],
-      createdAt: now(),
-    });
-  };
-
   const queryPublicAccess = (publicAccessId: string) =>
     executeGraphQL({
       query: publicAccessQuery,
@@ -227,10 +116,10 @@ describe('publicAccess query (integration)', () => {
     it('should resolve the grant, its album, and the album items', async () => {
       const albumId = randomUUID();
       const mediaItemId = randomUUID();
-      await insertAlbumWithMember(albumId, 'Holiday');
-      await insertReadyMediaItem(mediaItemId);
-      const albumItemId = await insertAlbumItem(albumId, mediaItemId);
-      const { accessGrantId } = await insertPublicLinkGrant(albumId);
+      await insertAlbumWithMember(database, viewerId, albumId, 'Holiday');
+      await insertReadyMediaItem(database, viewerId, mediaItemId);
+      const albumItemId = await insertAlbumItem(database, viewerId, albumId, mediaItemId);
+      const { accessGrantId } = await insertPublicLinkGrant(database, viewerId, albumId);
 
       const { response, json } = await queryPublicAccess(accessGrantId);
 
@@ -259,8 +148,10 @@ describe('publicAccess query (integration)', () => {
   describe('When the link has been revoked', () => {
     it('should not resolve public access', async () => {
       const albumId = randomUUID();
-      await insertAlbumWithMember(albumId, 'Revoked');
-      const { accessGrantId } = await insertPublicLinkGrant(albumId, { revokedAt: new Date() });
+      await insertAlbumWithMember(database, viewerId, albumId, 'Revoked');
+      const { accessGrantId } = await insertPublicLinkGrant(database, viewerId, albumId, {
+        revokedAt: new Date(),
+      });
 
       const { json } = await queryPublicAccess(accessGrantId);
 
@@ -273,8 +164,8 @@ describe('publicAccess query (integration)', () => {
   describe('When the link has expired', () => {
     it('should not resolve public access', async () => {
       const albumId = randomUUID();
-      await insertAlbumWithMember(albumId, 'Expired');
-      const { accessGrantId } = await insertPublicLinkGrant(albumId, {
+      await insertAlbumWithMember(database, viewerId, albumId, 'Expired');
+      const { accessGrantId } = await insertPublicLinkGrant(database, viewerId, albumId, {
         expiresAt: new Date(Date.now() - 60_000),
       });
 
@@ -304,14 +195,14 @@ describe('publicAccess query (integration)', () => {
       const albumId = randomUUID();
       const coveredId = randomUUID();
       const uncoveredId = randomUUID();
-      await insertAlbumWithMember(albumId, 'Gated');
-      await insertReadyMediaItem(coveredId);
-      await insertReadyMediaItem(uncoveredId);
-      await insertAlbumItem(albumId, coveredId);
-      await insertAlbumItem(albumId, uncoveredId);
-      const { accessGrantId } = await insertPublicLinkGrant(albumId);
+      await insertAlbumWithMember(database, viewerId, albumId, 'Gated');
+      await insertReadyMediaItem(database, viewerId, coveredId);
+      await insertReadyMediaItem(database, viewerId, uncoveredId);
+      await insertAlbumItem(database, viewerId, albumId, coveredId);
+      await insertAlbumItem(database, viewerId, albumId, uncoveredId);
+      const { accessGrantId } = await insertPublicLinkGrant(database, viewerId, albumId);
       // Only the covered item gets a materialized grant row.
-      await insertMaterializedGrant(accessGrantId, coveredId);
+      await insertMaterializedGrant(database, accessGrantId, coveredId);
 
       const covered = await executeGraphQL({
         query: publicMediaItemQuery,
@@ -339,8 +230,8 @@ describe('publicAccess query (integration)', () => {
   describe('token lookup (the pre-GraphQL step the Koa layer performs)', () => {
     it('should resolve an active token to its grant id and drop it once revoked', async () => {
       const albumId = randomUUID();
-      await insertAlbumWithMember(albumId, 'Token');
-      const { accessGrantId, linkToken } = await insertPublicLinkGrant(albumId);
+      await insertAlbumWithMember(database, viewerId, albumId, 'Token');
+      const { accessGrantId, linkToken } = await insertPublicLinkGrant(database, viewerId, albumId);
 
       await expect(tokenAccessReadRepository.getTokenAccessIdByToken(linkToken)).resolves.toEqual({
         tokenAccessId: accessGrantId,

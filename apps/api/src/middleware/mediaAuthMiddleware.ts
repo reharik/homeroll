@@ -16,21 +16,19 @@ export const build__MediaAuthMiddleware =
   ({ mediaGrantService, config }: MediaAuthMiddlewareDeps): MediaAuthMiddleware =>
   async (ctx: Context, next: Next): Promise<void> => {
     // Extract viewer identity from JWT — local verify, no DB hit
-    const token = ctx.cookies.get('token');
+    const sessionToken = ctx.cookies.get('token');
     const publicToken = ctx.cookies.get('public');
-    let payload: { userId?: string; token?: string } | undefined;
-    if (token) {
+
+    let viewerId: string | undefined;
+    if (sessionToken) {
       try {
-        payload = jwt.verify(token, config.jwtSecret) as { userId?: string };
+        viewerId = (jwt.verify(sessionToken, config.jwtSecret) as { userId?: string }).userId;
       } catch {
-        ctx.throw(401);
+        // invalid/expired session: fall through to the public token, if any
       }
-    } else if (publicToken) {
-      payload = { token: publicToken };
     }
-    const viewerId = payload?.userId;
     const { mediaId, variant } = ctx.params as { mediaId: string; variant: string };
-    if (!viewerId && !payload?.token) {
+    if (!viewerId && !publicToken) {
       ctx.throw(401);
     }
 
@@ -43,7 +41,7 @@ export const build__MediaAuthMiddleware =
     const decision = await mediaGrantService.authorizeView({
       mediaId,
       viewerId,
-      token: payload?.token,
+      token: publicToken,
     });
     if (!decision.success) {
       switch (decision.error) {
