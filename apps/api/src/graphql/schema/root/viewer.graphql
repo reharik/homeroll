@@ -100,6 +100,14 @@ enum MediaItemSortBy {
         { name: "nulls", value: "first" }
       ]
     )
+  FILE_NAME
+    @enumMeta(
+      props: [
+        { name: "column", value: "original_file_name" }
+        { name: "table", value: "media_item" }
+        { name: "nulls", value: "first" }
+      ]
+    )
 }
 
 type AlbumCollectionPayload {

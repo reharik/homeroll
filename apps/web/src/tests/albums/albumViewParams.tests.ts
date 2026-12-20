@@ -8,72 +8,68 @@ import {
 
 describe('albumViewParams', () => {
   describe('parseAlbumView', () => {
-    it('defaults to ungrouped, newest first', () => {
+    it('defaults to createdAt, descending', () => {
       const view = parseAlbumView(new URLSearchParams());
-      expect(view.groupBy).toBe('ungrouped');
+      expect(view.sortBy.equals(AlbumItemSortBy.createdAt)).toBe(true);
       expect(view.sortDir.equals(SortDir.desc)).toBe(true);
     });
 
-    it('reads group=takenDate and sort=asc', () => {
-      const view = parseAlbumView(new URLSearchParams('group=takenDate&sort=asc'));
-      expect(view.groupBy).toBe('takenDate');
+    it('reads sortBy=takenAt and sort=asc', () => {
+      const view = parseAlbumView(new URLSearchParams('sortBy=takenAt&sort=asc'));
+      expect(view.sortBy.equals(AlbumItemSortBy.takenAt)).toBe(true);
       expect(view.sortDir.equals(SortDir.asc)).toBe(true);
     });
 
     it('treats unknown values as the defaults', () => {
-      const view = parseAlbumView(new URLSearchParams('group=nope&sort=sideways'));
-      expect(view.groupBy).toBe('ungrouped');
+      const view = parseAlbumView(new URLSearchParams('sortBy=nope&sort=sideways'));
+      expect(view.sortBy.equals(AlbumItemSortBy.createdAt)).toBe(true);
       expect(view.sortDir.equals(SortDir.desc)).toBe(true);
     });
   });
 
   describe('withAlbumView', () => {
     it('omits defaults and keeps unrelated params', () => {
-      const params = withAlbumView(new URLSearchParams('group=takenDate&sort=asc&x=1'), {
-        groupBy: 'ungrouped',
+      const params = withAlbumView(new URLSearchParams('sortBy=takenAt&sort=asc&x=1'), {
+        sortBy: AlbumItemSortBy.createdAt,
         sortDir: SortDir.desc,
       });
       expect(params.toString()).toBe('x=1');
     });
 
     it('round-trips through parseAlbumView', () => {
-      const view = { groupBy: 'takenDate' as const, sortDir: SortDir.asc };
+      const view = { sortBy: AlbumItemSortBy.fileName, sortDir: SortDir.asc };
       const parsed = parseAlbumView(withAlbumView(new URLSearchParams(), view));
-      expect(parsed.groupBy).toBe('takenDate');
+      expect(parsed.sortBy.equals(AlbumItemSortBy.fileName)).toBe(true);
       expect(parsed.sortDir.equals(SortDir.asc)).toBe(true);
     });
   });
 
   describe('albumViewSort', () => {
-    it('maps ungrouped to createdAt and takenDate to takenAt', () => {
-      expect(
-        albumViewSort({ groupBy: 'ungrouped', sortDir: SortDir.desc }).sortBy.equals(
-          AlbumItemSortBy.createdAt,
-        ),
-      ).toBe(true);
-      expect(
-        albumViewSort({ groupBy: 'takenDate', sortDir: SortDir.desc }).sortBy.equals(
-          AlbumItemSortBy.takenAt,
-        ),
-      ).toBe(true);
+    it('always yields a sortBy, even for a bare URL', () => {
+      const sort = albumViewSort(parseAlbumView(new URLSearchParams()));
+      expect(sort.sortBy.equals(AlbumItemSortBy.createdAt)).toBe(true);
+      expect(sort.sortDir.equals(SortDir.desc)).toBe(true);
     });
   });
 
   describe('buildAlbumMediaItemPath', () => {
     it('carries only the album for the default view', () => {
       expect(
-        buildAlbumMediaItemPath('m1', 'a1', { groupBy: 'ungrouped', sortDir: SortDir.desc }),
+        buildAlbumMediaItemPath('m1', 'a1', {
+          sortBy: AlbumItemSortBy.createdAt,
+          sortDir: SortDir.desc,
+        }),
       ).toBe('/media/m1?album=a1');
     });
 
-    it('carries group and sort when they differ from the defaults', () => {
+    it('carries sortBy and sort when they differ from the defaults', () => {
       const path = buildAlbumMediaItemPath('m1', 'a1', {
-        groupBy: 'takenDate',
+        sortBy: AlbumItemSortBy.takenAt,
         sortDir: SortDir.asc,
       });
-      expect(path).toBe('/media/m1?album=a1&group=takenDate&sort=asc');
+      expect(path).toBe('/media/m1?album=a1&sortBy=takenAt&sort=asc');
       const view = parseAlbumView(new URL(path, 'http://x').searchParams);
-      expect(view.groupBy).toBe('takenDate');
+      expect(view.sortBy.equals(AlbumItemSortBy.takenAt)).toBe(true);
       expect(view.sortDir.equals(SortDir.asc)).toBe(true);
     });
   });

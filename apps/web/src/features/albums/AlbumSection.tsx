@@ -1,4 +1,4 @@
-import { EntityType, Operation, SortDir } from '@packages/contracts';
+import { AlbumItemSortBy, EntityType, Operation, SortDir } from '@packages/contracts';
 import { ArrowUpRight } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
@@ -24,7 +24,7 @@ import { MediaSelectorSection } from '../media/MediaSelectorSection';
 import { ShareAlbumModal } from '../sharing/shareAlbum/ShareAlbumModal';
 import { ShellNavIconButton } from '../shell/ShellNavIconButton';
 import { AddToAlbumHeaderButton } from './AddToAlbumHeaderButton';
-import { AlbumSectionMetadata, type AlbumGroupBy } from './AlbumSectionMetadata';
+import { AlbumSectionMetadata } from './AlbumSectionMetadata';
 import { buildAlbumMediaItemPath } from './albumViewParams';
 
 const META_COMPACT_AFTER_SCROLL_PX = 32;
@@ -36,9 +36,9 @@ type AlbumSectionProps = {
   album: AlbumSummaryVM;
   albumItems: AlbumItemSummaryVM[];
   totalCount: number;
-  groupBy: AlbumGroupBy;
+  sortBy: AlbumItemSortBy;
   sortDir: SortDir;
-  onGroupByChange: (groupBy: AlbumGroupBy) => void;
+  onSortOrderChange: (sortBy: AlbumItemSortBy) => void;
   onSortDirChange: (sortDir: SortDir) => void;
   addAlbumItemState: {
     addItemOpen: boolean;
@@ -69,9 +69,9 @@ export const AlbumSection = ({
   album,
   albumItems,
   totalCount,
-  groupBy,
+  sortBy,
   sortDir,
-  onGroupByChange,
+  onSortOrderChange,
   onSortDirChange,
   addAlbumItemState,
   removeAlbumItemState,
@@ -154,33 +154,33 @@ export const AlbumSection = ({
   // Reset to top only when the sort actually changes — not on mount, where it would undo
   // MediaGrid's pre-paint scroll restoration. Compared against previous values (not a
   // first-run flag) so StrictMode's effect double-invoke doesn't count as a change.
-  const lastSortRef = useRef({ groupBy, sortDir });
+  const lastSortRef = useRef({ sortBy, sortDir });
   useEffect(() => {
     const last = lastSortRef.current;
-    if (last.groupBy === groupBy && last.sortDir.equals(sortDir)) {
+    if (last.sortBy.equals(sortBy) && last.sortDir.equals(sortDir)) {
       return;
     }
-    lastSortRef.current = { groupBy, sortDir };
+    lastSortRef.current = { sortBy, sortDir };
     const el = albumScrollRef.current;
     if (el == null) {
       return;
     }
     el.scrollTop = 0;
     setMetaCompact(false);
-  }, [groupBy, sortDir]);
+  }, [sortBy, sortDir]);
 
   // The viewer reads its source from the URL: the album plus this grid's view, so it can
   // walk the album's ids in the same order as the tiles.
   const buildTileHref = useCallback(
-    (itemId: string): string => buildAlbumMediaItemPath(itemId, album.id, { groupBy, sortDir }),
-    [album.id, groupBy, sortDir],
+    (itemId: string): string => buildAlbumMediaItemPath(itemId, album.id, { sortBy, sortDir }),
+    [album.id, sortBy, sortDir],
   );
 
   const takenDateSections = useMemo(() => albumTakenDateSections(albumItems), [albumItems]);
 
   const groupedSections = useMemo(
-    () => (groupBy === 'takenDate' ? takenDateSections : undefined),
-    [groupBy, takenDateSections],
+    () => (sortBy.equals(AlbumItemSortBy.takenAt) ? takenDateSections : undefined),
+    [sortBy, takenDateSections],
   );
 
   const albumHeaderActions = isMobileAlbum ? (
@@ -248,9 +248,9 @@ export const AlbumSection = ({
         album={album}
         metaCompact={metaCompact}
         albumItems={albumItems}
-        groupBy={groupBy}
+        sortBy={sortBy}
         sortDir={sortDir}
-        onGroupByChange={onGroupByChange}
+        onSortOrderChange={onSortOrderChange}
         onSortDirChange={onSortDirChange}
         onSelectCover={submitAddAlbumCover}
         addCoverItemOpen={modalState.addCoverItemOpen}

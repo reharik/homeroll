@@ -21,7 +21,7 @@ export const LIBRARY_GALLERY_SORT = {
 
 /** The public album grid's sort (PublicAlbumScreen). The viewer walks it in this order too. */
 export const PUBLIC_ALBUM_GALLERY_SORT = {
-  sortBy: AlbumItemSortBy.orderIndex,
+  sortBy: AlbumItemSortBy.createdAt,
   sortDir: SortDir.asc,
 };
 

@@ -1,11 +1,15 @@
 import { useApolloClient, useQuery } from '@apollo/client/react';
-import { EntityType, InAppNotificationType, SortDir } from '@packages/contracts';
+import { AlbumItemSortBy, EntityType, InAppNotificationType, SortDir } from '@packages/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { AlbumSection } from '../features/albums/AlbumSection';
-import type { AlbumGroupBy } from '../features/albums/AlbumSectionMetadata';
-import { albumViewSort, parseAlbumView, withAlbumView } from '../features/albums/albumViewParams';
+import {
+  albumViewSort,
+  defaultSortDirFor,
+  parseAlbumView,
+  withAlbumView,
+} from '../features/albums/albumViewParams';
 import {
   mediaGridRestorationKeys,
   useRestoreAwareFetchPolicy,
@@ -54,13 +58,16 @@ export const AlbumScreen = () => {
   // query variables, so back navigation remounts with the same view — and therefore reads the
   // same cached list (Album.items is keyed by sort) and can take the serve-from-cache path.
   const [searchParams, setSearchParams] = useSearchParams();
-  const { groupBy, sortDir } = parseAlbumView(searchParams);
+  const { sortBy, sortDir } = parseAlbumView(searchParams);
 
-  const handleGroupByChange = useCallback(
-    (next: AlbumGroupBy): void => {
-      setSearchParams((prev) => withAlbumView(prev, { ...parseAlbumView(prev), groupBy: next }), {
-        replace: true,
-      });
+  const handleSortByChange = useCallback(
+    (next: AlbumItemSortBy): void => {
+      setSearchParams(
+        (prev) => withAlbumView(prev, { sortBy: next, sortDir: defaultSortDirFor(next) }),
+        {
+          replace: true,
+        },
+      );
     },
     [setSearchParams],
   );
@@ -80,11 +87,11 @@ export const AlbumScreen = () => {
         albumId: albumId ?? '',
         collectionInfo: {
           pageInfo: { limit, offset },
-          ...albumViewSort({ groupBy, sortDir }),
+          ...albumViewSort({ sortBy, sortDir }),
         },
       };
     },
-    [albumId, groupBy, sortDir],
+    [albumId, sortBy, sortDir],
   );
 
   // Keyed like Album.items keyArgs (sort only), plus the album.
@@ -92,7 +99,7 @@ export const AlbumScreen = () => {
     query: ViewerAlbumDetailDocument,
     firstPageVariables: buildPageVariables(0),
     countCachedNodes: (data) => data.viewer?.album?.items?.nodes.length,
-    cacheKey: `${albumId}:${groupBy}:${sortDir.value}`,
+    cacheKey: `${albumId}:${sortBy.value}:${sortDir.value}`,
   });
   // Decided once per mount. On a sort change Apollo's string nextFetchPolicy resets to the
   // initial fetch policy ("variables-changed"); the sort-change effect's explicit refetch is
@@ -139,16 +146,16 @@ export const AlbumScreen = () => {
   // values rather than a first-run flag: StrictMode re-runs mount effects, and with a flag
   // that second run forced a network refetch that replaced a cache-served list with one
   // capped page.
-  const lastSortRef = useRef({ groupBy, sortDir });
+  const lastSortRef = useRef({ sortBy, sortDir });
   useEffect(() => {
     const last = lastSortRef.current;
-    if (last.groupBy === groupBy && last.sortDir.equals(sortDir)) {
+    if (last.sortBy.equals(sortBy) && last.sortDir.equals(sortDir)) {
       return;
     }
-    lastSortRef.current = { groupBy, sortDir };
+    lastSortRef.current = { sortBy, sortDir };
     void query.refetch(buildPageVariables(0, firstPageLimit));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groupBy, sortDir]); // ONLY sort inputs — not query, not buildPageVariables
+  }, [sortBy, sortDir]); // ONLY sort inputs — not query, not buildPageVariables
 
   // Opening an album = seeing its container-level activity. Surface-clear once the
   // detail resolves, once per album. Kind-scoped: an album can carry itemAdded (new
@@ -358,9 +365,9 @@ export const AlbumScreen = () => {
           paging={paging}
           albumItems={albumItems}
           totalCount={totalCount}
-          groupBy={groupBy}
+          sortBy={sortBy}
           sortDir={sortDir}
-          onGroupByChange={handleGroupByChange}
+          onSortOrderChange={handleSortByChange}
           onSortDirChange={handleSortDirChange}
           addAlbumItemState={addAlbumItemState}
           removeAlbumItemState={removeAlbumItemState}

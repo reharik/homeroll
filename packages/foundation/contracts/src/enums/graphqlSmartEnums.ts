@@ -9,9 +9,28 @@ import { enumeration, type Enumeration } from '@reharik/smart-enum';
 
 const activitySurfaceInput = ['albums', 'recent', 'sharedAlbums'] as const;
 const albumItemSortByInput = {
-  createdAt: { column: 'created_at', table: 'album_item', nulls: 'first' },
-  orderIndex: { column: 'order_index', table: 'album_item', nulls: 'first' },
-  takenAt: { column: 'taken_at', table: 'media_item', nulls: 'first' },
+  createdAt: {
+    display: 'None',
+    column: 'created_at',
+    table: 'album_item',
+    displayAsc: 'Created first',
+    displayDesc: 'Created last',
+    nulls: 'first',
+  },
+  fileName: {
+    column: 'original_file_name',
+    table: 'media_item',
+    displayAsc: 'A - Z',
+    displayDesc: 'Z - A',
+    nulls: 'first',
+  },
+  takenAt: {
+    column: 'taken_at',
+    table: 'media_item',
+    displayAsc: 'Oldest first',
+    displayDesc: 'Newest first',
+    nulls: 'first',
+  },
 } as const;
 const albumMemberSortByInput = {
   role: { column: 'role', table: 'album_member', nulls: 'last' },
@@ -51,6 +70,7 @@ const mediaAssetKindInput = {
 const mediaAssetStatusInput = ['failed', 'pending', 'processing', 'ready'] as const;
 const mediaItemSortByInput = {
   createdAt: { column: 'created_at', table: 'media_item', nulls: 'first' },
+  fileName: { column: 'original_file_name', table: 'media_item', nulls: 'first' },
   takenAt: { column: 'taken_at', table: 'media_item', nulls: 'first' },
 } as const;
 const mediaKindInput = ['photo', 'video'] as const;

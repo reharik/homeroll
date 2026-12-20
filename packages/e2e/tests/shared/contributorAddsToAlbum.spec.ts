@@ -3,6 +3,7 @@ import {
   addMediaItemsToNewAlbum,
   expectAlbumGalleryItems,
 } from '../../fixtures/album';
+import { expectAlbumSortOptions, expectPublicAlbumOrder } from '../../fixtures/albumSort';
 import { expectMediaItemLoaded } from '../../fixtures/mediaSelection';
 import {
   closeShareAlbumModal,
@@ -71,6 +72,8 @@ test.describe('Contributor adds media to a shared album', () => {
         albumTitle,
         loadedIds: [ownerItem.id, contributorItem.id],
       });
+      // Mixed ownership: the sort joins media_item rows the viewer doesn't own.
+      await expectAlbumSortOptions(userA.page, albumId);
     });
 
     await test.step('non-member link viewer: sees the contributor-added item too', async () => {
@@ -85,6 +88,7 @@ test.describe('Contributor adds media to a shared album', () => {
       await anonPage.goto(shareUrl);
       await expectMediaItemLoaded(anonPage, ownerItem.id);
       await expectMediaItemLoaded(anonPage, contributorItem.id);
+      await expectPublicAlbumOrder(anonPage, albumId);
     });
   });
 });

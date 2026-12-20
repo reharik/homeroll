@@ -147,25 +147,40 @@ enum AlbumItemSortBy {
       props: [
         { name: "column", value: "taken_at" }
         { name: "table", value: "media_item" }
+        { name: "displayAsc", value: "Oldest first" }
+        { name: "displayDesc", value: "Newest first" }
         { name: "nulls", value: "first" }
       ]
     )
   CREATED_AT
     @enumMeta(
+      display: "None"
       props: [
         { name: "column", value: "created_at" }
         { name: "table", value: "album_item" }
+        { name: "displayAsc", value: "Created first" }
+        { name: "displayDesc", value: "Created last" }
         { name: "nulls", value: "first" }
       ]
     )
-  ORDER_INDEX
+  FILE_NAME
     @enumMeta(
       props: [
-        { name: "column", value: "order_index" }
-        { name: "table", value: "album_item" }
+        { name: "column", value: "original_file_name" }
+        { name: "table", value: "media_item" }
+        { name: "displayAsc", value: "A - Z" }
+        { name: "displayDesc", value: "Z - A" }
         { name: "nulls", value: "first" }
       ]
     )
+  # ORDER_INDEX
+  #   @enumMeta(
+  #     props: [
+  #       { name: "column", value: "order_index" }
+  #       { name: "table", value: "album_item" }
+  #       { name: "nulls", value: "first" }
+  #     ]
+  #   )
 }
 
 type ShareRecipient {
