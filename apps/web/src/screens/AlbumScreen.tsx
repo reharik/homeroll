@@ -6,7 +6,7 @@ import styled from 'styled-components';
 import { AlbumSection } from '../features/albums/AlbumSection';
 import {
   albumViewSort,
-  defaultSortDirFor,
+  defaultAlbumSortDir,
   parseAlbumView,
   withAlbumView,
 } from '../features/albums/albumViewParams';
@@ -14,7 +14,10 @@ import {
   mediaGridRestorationKeys,
   useRestoreAwareFetchPolicy,
 } from '../features/media/grid/useMediaGridScrollRestoration';
-import { evictFieldOnCachedEntities } from '../graphql/evictFieldOnCachedEntities';
+import {
+  dropOtherFieldVariants,
+  evictFieldOnCachedEntities,
+} from '../graphql/evictFieldOnCachedEntities';
 import {
   AddMediaItemsToAlbumDocument,
   AddMediaItemsToAlbumMutation,
@@ -63,7 +66,7 @@ export const AlbumScreen = () => {
   const handleSortByChange = useCallback(
     (next: AlbumItemSortBy): void => {
       setSearchParams(
-        (prev) => withAlbumView(prev, { sortBy: next, sortDir: defaultSortDirFor(next) }),
+        (prev) => withAlbumView(prev, { sortBy: next, sortDir: defaultAlbumSortDir(next) }),
         {
           replace: true,
         },
@@ -94,20 +97,43 @@ export const AlbumScreen = () => {
     [albumId, sortBy, sortDir],
   );
 
-  // Keyed like Album.items keyArgs (sort only), plus the album.
+  // Keyed like Album.items keyArgs (sort only), plus the album. Scoped to the album so a new
+  // sort is seeded only from this album's loaded count, never another album's.
   const { limit: firstPageLimit, cachedCount } = useCachedFirstPageLimit({
     query: ViewerAlbumDetailDocument,
     firstPageVariables: buildPageVariables(0),
     countCachedNodes: (data) => data.viewer?.album?.items?.nodes.length,
     cacheKey: `${albumId}:${sortBy.value}:${sortDir.value}`,
+    scopeKey: `album:${albumId}`,
   });
-  // Decided once per mount. On a sort change Apollo's string nextFetchPolicy resets to the
-  // initial fetch policy ("variables-changed"); the sort-change effect's explicit refetch is
-  // what forces the network.
+  // Decided once per mount. A sort change is only a variables change, and nextFetchPolicy
+  // answers it with cache-first: a sort already cached is served as-is, an uncached one
+  // fetches. Cached sorts are kept honest elsewhere: adding or removing items evicts this
+  // album's items in every sort, an upload settling drops the other sorts and refetches the
+  // active one, and a normal mount drops the other sorts (below).
   const { fetchPolicy, nextFetchPolicy } = useRestoreAwareFetchPolicy({
     restorationKey: mediaGridRestorationKeys.album(albumId ?? ''),
     cachedCount,
   });
+
+  // A normal (non-restore) mount refreshes the active sort itself (cache-and-network). Other
+  // sorts cached earlier in the session may predate changes made by someone else (a
+  // contributor adding items) and would otherwise be served cache-first forever, so drop
+  // them; they fetch when next selected. A restore mount serves the cache as-is by design.
+  const prunedAlbumIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!albumId || fetchPolicy !== 'cache-and-network' || prunedAlbumIdRef.current === albumId) {
+      return;
+    }
+    prunedAlbumIdRef.current = albumId;
+    dropOtherFieldVariants(
+      apolloClient,
+      'Album',
+      'items',
+      { input: { collectionInfo: albumViewSort({ sortBy, sortDir }) } },
+      { ids: [albumId] },
+    );
+  }, [albumId, fetchPolicy, sortBy, sortDir, apolloClient]);
 
   const query = useQuery(ViewerAlbumDetailDocument, {
     variables: {
@@ -141,21 +167,6 @@ export const AlbumScreen = () => {
     },
     buildPageVariables,
   });
-
-  // Refetch only when the (URL-parsed) sort actually changes. Compared against the previous
-  // values rather than a first-run flag: StrictMode re-runs mount effects, and with a flag
-  // that second run forced a network refetch that replaced a cache-served list with one
-  // capped page.
-  const lastSortRef = useRef({ sortBy, sortDir });
-  useEffect(() => {
-    const last = lastSortRef.current;
-    if (last.sortBy.equals(sortBy) && last.sortDir.equals(sortDir)) {
-      return;
-    }
-    lastSortRef.current = { sortBy, sortDir };
-    void query.refetch(buildPageVariables(0, firstPageLimit));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sortBy, sortDir]); // ONLY sort inputs — not query, not buildPageVariables
 
   // Opening an album = seeing its container-level activity. Surface-clear once the
   // detail resolves, once per album. Kind-scoped: an album can carry itemAdded (new
@@ -239,8 +250,18 @@ export const AlbumScreen = () => {
   useProcessingMediaItems([
     {
       key: mediaGridRestorationKeys.album(albumId ?? ''),
+      // Other sorts of this album are dropped (they fetch when next selected); the active one
+      // is refetched at a limit covering what is loaded, so a scrolled-down list keeps its
+      // length instead of collapsing to the first-page limit, as a plain eviction would.
       refresh: () => {
         if (albumId) {
+          dropOtherFieldVariants(
+            apolloClient,
+            'Album',
+            'items',
+            { input: { collectionInfo: albumViewSort({ sortBy, sortDir }) } },
+            { ids: [albumId] },
+          );
           void query.refetch(
             buildPageVariables(0, limitCoveringLoaded(albumData?.nodes.length ?? 0)),
           );
@@ -248,13 +269,11 @@ export const AlbumScreen = () => {
       },
     },
     {
-      // The picker is cache-first and skipped while closed, so evicting just its sort
-      // variant is enough: it refetches on its next open (or now, if open).
+      // Every sort of the library is stale once an upload settles. The picker is cache-first
+      // and skipped while closed, so it refetches on its next open (or now, if open); the
+      // Recent page refetches when next shown.
       key: 'albumPicker',
-      refresh: () =>
-        evictFieldOnCachedEntities(apolloClient, 'Viewer', 'mediaItems', {
-          input: { collectionInfo: buildPickerVariables(0).collectionInfo },
-        }),
+      refresh: () => evictFieldOnCachedEntities(apolloClient, 'Viewer', 'mediaItems'),
     },
   ]);
 
@@ -290,7 +309,9 @@ export const AlbumScreen = () => {
     if (result.success) {
       setAddAlbumItemModalOpen(false);
       setShowSaveToast(true);
-      void query.refetch();
+      // Every sort of this album changed. Evicting them all makes the active list miss and
+      // refetch on its own; the others fetch when next selected.
+      evictFieldOnCachedEntities(apolloClient, 'Album', 'items', undefined, { ids: [album.id] });
     }
   };
 
@@ -311,7 +332,8 @@ export const AlbumScreen = () => {
     if (result.success) {
       setRemoveFromAlbumOpen(false);
       setShowSaveToast(true);
-      void query.refetch();
+      // Same as add: every sort of this album changed.
+      evictFieldOnCachedEntities(apolloClient, 'Album', 'items', undefined, { ids: [album.id] });
     }
   };
 

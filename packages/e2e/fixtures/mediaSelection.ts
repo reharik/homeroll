@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { minimizeUploadPanel } from './uploadPanel';
 
 /** Toolbar shown when one or more `media-tile-*` items are selected in a gallery. */
 export const selectionToolbar = (page: Page): Locator =>
@@ -150,6 +151,7 @@ export const selectMediaItems = async (
   }
 
   const clickAction = async (buttonName: string): Promise<void> => {
+    await minimizeUploadPanel(page);
     await toolbar.getByRole('button', { name: buttonName }).click();
   };
 

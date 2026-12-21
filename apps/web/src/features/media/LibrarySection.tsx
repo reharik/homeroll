@@ -1,7 +1,8 @@
 import { useApolloClient, useQuery } from '@apollo/client/react';
-import { EntityType, Operation } from '@packages/contracts';
+import { EntityType, MediaItemSortBy, Operation } from '@packages/contracts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
+import { evictFieldOnCachedEntities } from '../../graphql/evictFieldOnCachedEntities';
 import {
   AddMediaItemsToAlbumDocument,
   type AddMediaItemsToAlbumMutation,
@@ -18,6 +19,7 @@ import { AppModal } from '../../ui/AppModal';
 import { ConfirmationModal } from '../../ui/ConfirmationModal';
 import { EmptyState } from '../../ui/EmptyState';
 import { HeroIllustration } from '../../ui/HeroIllustration';
+import { SortPicker } from '../../ui/SortPicker';
 import { Toast } from '../../ui/Toast';
 import { MediaItemSummaryVM } from '../../viewModels/';
 import { AddItemsToAlbum } from '../gallery/AddItemsToAlbum';
@@ -32,19 +34,34 @@ import {
   LIBRARY_SELECTION_TOOLBAR_SLOT_HEIGHT,
   LibrarySelectionToolbar,
 } from './library/LibrarySelectionToolbar';
+import { buildLibraryMediaItemPath } from './libraryViewParams';
 import { UploadMediaButton } from './UploadMediaButton';
 
 type LibrarySectionProps = {
   nodes: MediaItemSummaryVM[];
   reloadData: () => void;
   paging: PagingState;
+  sortBy: MediaItemSortBy;
+  onSortByChange: (sortBy: MediaItemSortBy) => void;
 };
 
-const groupByStrategy: NamedGroupStrategy<MediaItemSummaryVM> = makeDateStrategy(
+const takenDateStrategy: NamedGroupStrategy<MediaItemSummaryVM> = makeDateStrategy(
   'takenDate',
   (n) => n.takenAt,
 );
-export const LibrarySection = ({ nodes, paging, reloadData }: LibrarySectionProps) => {
+// Upload time is never null, so this mode never produces a "No date" section.
+const createdDateStrategy: NamedGroupStrategy<MediaItemSummaryVM> = makeDateStrategy(
+  'createdDate',
+  (n) => n.createdAt,
+);
+
+export const LibrarySection = ({
+  nodes,
+  paging,
+  reloadData,
+  sortBy,
+  onSortByChange,
+}: LibrarySectionProps) => {
   const scrollRootRef = useRef<HTMLDivElement>(null);
   const client = useApolloClient();
   const { isTargetUnseen } = useInAppNotification();
@@ -144,7 +161,11 @@ export const LibrarySection = ({ nodes, paging, reloadData }: LibrarySectionProp
     if (result.success) {
       setDeleteMediaOpen(false);
       clearSelection();
-      void reloadData();
+      // Every library sort lost these items, and so did any album holding them (membership
+      // isn't known here, so every album). The active Recent list misses and refetches on its
+      // own; everything else fetches when next shown.
+      evictFieldOnCachedEntities(client, 'Viewer', 'mediaItems');
+      evictFieldOnCachedEntities(client, 'Album', 'items');
       await client.refetchQueries({ include: [ViewerAlbumsDocument] });
     }
   };
@@ -170,6 +191,11 @@ export const LibrarySection = ({ nodes, paging, reloadData }: LibrarySectionProp
       setToastMessage(
         addedCount === 1 ? 'Added 1 item to album' : `Added ${addedCount} items to album`,
       );
+      // The target album's cached lists (every sort) are now missing these items. A new album
+      // has nothing cached.
+      if (input.albumId != null) {
+        evictFieldOnCachedEntities(client, 'Album', 'items', undefined, { ids: [input.albumId] });
+      }
       await client.refetchQueries({ include: [ViewerAlbumsDocument] });
       return;
     }
@@ -177,7 +203,36 @@ export const LibrarySection = ({ nodes, paging, reloadData }: LibrarySectionProp
     setToastMessage(result.errors[0]?.message ?? "Couldn't add items to album");
   };
 
-  const groupedSections = useMemo(() => groupByStrategy.group(nodes), [nodes]);
+  const groupedSections = useMemo(
+    () =>
+      (sortBy.equals(MediaItemSortBy.createdAt) ? createdDateStrategy : takenDateStrategy).group(
+        nodes,
+      ),
+    [sortBy, nodes],
+  );
+
+  // Reset to top only when the sort actually changes — not on mount, where it would undo
+  // MediaGrid's pre-paint scroll restoration. Compared against the previous value (not a
+  // first-run flag) so StrictMode's effect double-invoke doesn't count as a change.
+  const lastSortByRef = useRef(sortBy);
+  useEffect(() => {
+    if (lastSortByRef.current.equals(sortBy)) {
+      return;
+    }
+    lastSortByRef.current = sortBy;
+    const el = scrollRootRef.current;
+    if (el == null) {
+      return;
+    }
+    el.scrollTop = 0;
+  }, [sortBy]);
+
+  // The viewer reads its source from the URL: this grid's sort, so it can walk the library's
+  // ids in the same order as the tiles.
+  const buildTileHref = useCallback(
+    (itemId: string): string => buildLibraryMediaItemPath(itemId, { sortBy }),
+    [sortBy],
+  );
 
   return (
     <Container>
@@ -204,6 +259,13 @@ export const LibrarySection = ({ nodes, paging, reloadData }: LibrarySectionProp
           </EmptyStateWrap>
         ) : (
           <GridWrap>
+            <SortBar>
+              <SortPicker
+                options={MediaItemSortBy.items()}
+                sortBy={sortBy}
+                onSortByChange={onSortByChange}
+              />
+            </SortBar>
             <MediaGrid
               nodes={nodes}
               paging={paging}
@@ -217,6 +279,7 @@ export const LibrarySection = ({ nodes, paging, reloadData }: LibrarySectionProp
               renderItem={(item) => (
                 <MediaGridTile
                   item={item}
+                  buildTileHref={buildTileHref}
                   canReact
                   onReactionsRefetch={reloadData}
                   hasUnseen={isTargetUnseen(EntityType.mediaItem, item.id)}
@@ -311,6 +374,10 @@ const GridWrap = styled.div`
   @media (max-width: 768px) {
     padding: ${({ theme }) => theme.spacing(1.5)};
   }
+`;
+
+const SortBar = styled.div`
+  margin-bottom: ${({ theme }) => theme.spacing(1.5)};
 `;
 
 const EmptyStateWrap = styled.div`

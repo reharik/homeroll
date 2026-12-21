@@ -149,6 +149,7 @@ enum AlbumItemSortBy {
         { name: "table", value: "media_item" }
         { name: "displayAsc", value: "Oldest first" }
         { name: "displayDesc", value: "Newest first" }
+        { name: "defaultDir", value: "asc" }
         { name: "nulls", value: "first" }
       ]
     )
@@ -158,8 +159,9 @@ enum AlbumItemSortBy {
       props: [
         { name: "column", value: "created_at" }
         { name: "table", value: "album_item" }
-        { name: "displayAsc", value: "Created first" }
-        { name: "displayDesc", value: "Created last" }
+        { name: "displayAsc", value: "Created last" }
+        { name: "displayDesc", value: "Created first" }
+        { name: "defaultDir", value: "desc" }
         { name: "nulls", value: "first" }
       ]
     )
@@ -170,6 +172,7 @@ enum AlbumItemSortBy {
         { name: "table", value: "media_item" }
         { name: "displayAsc", value: "A - Z" }
         { name: "displayDesc", value: "Z - A" }
+        { name: "defaultDir", value: "asc" }
         { name: "nulls", value: "first" }
       ]
     )

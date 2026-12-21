@@ -13,8 +13,9 @@ const albumItemSortByInput = {
     display: 'None',
     column: 'created_at',
     table: 'album_item',
-    displayAsc: 'Created first',
-    displayDesc: 'Created last',
+    displayAsc: 'Created last',
+    displayDesc: 'Created first',
+    defaultDir: 'desc',
     nulls: 'first',
   },
   fileName: {
@@ -22,6 +23,7 @@ const albumItemSortByInput = {
     table: 'media_item',
     displayAsc: 'A - Z',
     displayDesc: 'Z - A',
+    defaultDir: 'asc',
     nulls: 'first',
   },
   takenAt: {
@@ -29,6 +31,7 @@ const albumItemSortByInput = {
     table: 'media_item',
     displayAsc: 'Oldest first',
     displayDesc: 'Newest first',
+    defaultDir: 'asc',
     nulls: 'first',
   },
 } as const;
@@ -69,9 +72,23 @@ const mediaAssetKindInput = {
 } as const;
 const mediaAssetStatusInput = ['failed', 'pending', 'processing', 'ready'] as const;
 const mediaItemSortByInput = {
-  createdAt: { column: 'created_at', table: 'media_item', nulls: 'first' },
-  fileName: { column: 'original_file_name', table: 'media_item', nulls: 'first' },
-  takenAt: { column: 'taken_at', table: 'media_item', nulls: 'first' },
+  createdAt: {
+    display: 'Recently added',
+    column: 'created_at',
+    table: 'media_item',
+    displayAsc: 'Created last',
+    displayDesc: 'Created first',
+    defaultDir: 'asc',
+    nulls: 'first',
+  },
+  takenAt: {
+    column: 'taken_at',
+    table: 'media_item',
+    displayAsc: 'Oldest first',
+    displayDesc: 'Newest first',
+    defaultDir: 'asc',
+    nulls: 'first',
+  },
 } as const;
 const mediaKindInput = ['photo', 'video'] as const;
 const sharedWithMeAlbumSortByInput = {

@@ -23,7 +23,6 @@ type MediaGridSelectableItemProps = {
   selectableActions?: GalleryActionItems[];
   dimUnselectedTiles?: boolean;
   children: React.ReactNode;
-  sentinelRef?: React.RefCallback<HTMLElement>;
   /**
    * When false, the corner selection toggle (the dot) is not rendered and the
    * whole tile becomes the accessible selection control instead — the picker
@@ -43,7 +42,6 @@ export const MediaGridSelectableItem = ({
   dimUnselectedTiles = false,
   children,
   selectableActions = [],
-  sentinelRef,
   showSelectionToggle = true,
 }: MediaGridSelectableItemProps) => {
   const showSelectionChrome = selectable && selectableActions.length > 0;
@@ -83,7 +81,6 @@ export const MediaGridSelectableItem = ({
       data-testid={`media-tile-${itemId}`}
       // Read by useMediaGridScrollRestoration (MEDIA_GRID_ITEM_ID_ATTR).
       data-media-grid-item-id={itemId}
-      ref={sentinelRef}
       $selectionControl={tileIsSelectionControl}
       {...(tileIsSelectionControl
         ? {

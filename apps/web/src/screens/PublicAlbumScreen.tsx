@@ -33,6 +33,8 @@ export const PublicAlbumScreen = () => {
     firstPageVariables: buildPageVariables(0),
     countCachedNodes: (data) => data.publicAccess?.album?.items?.nodes.length,
     cacheKey: `public-album:${token}`,
+    // One fixed sort per link, so the key only changes with the link — never seeded.
+    scopeKey: `public-album:${token}`,
   });
   const { fetchPolicy, nextFetchPolicy } = useRestoreAwareFetchPolicy({
     restorationKey: mediaGridRestorationKeys.publicAlbum(token ?? ''),

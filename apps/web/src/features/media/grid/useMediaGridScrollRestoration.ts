@@ -76,10 +76,26 @@ const takeSaved = (restorationKey: string): SavedGridPosition | null => {
   return saved;
 };
 
+/** Structural subset of Apollo's `nextFetchPolicy` function signature. */
+type NextFetchPolicyFn = (
+  currentFetchPolicy: WatchQueryFetchPolicy,
+  context: { reason: 'after-fetch' | 'variables-changed' },
+) => WatchQueryFetchPolicy;
+
 type RestoreAwareFetchPolicy = {
   fetchPolicy: WatchQueryFetchPolicy;
-  nextFetchPolicy: WatchQueryFetchPolicy;
+  nextFetchPolicy: NextFetchPolicyFn;
 };
+
+/**
+ * A variables change (a new sort) reads the cache first: a sort whose list is already cached
+ * is served as-is — an offset-0 network refresh would replace it with one server-capped page —
+ * and a sort with nothing cached misses and fetches. Cached lists are kept correct by eviction
+ * after the mutations that change them, not by refetching on every sort switch. After any
+ * fetch the query goes back to `cache-and-network`.
+ */
+const gridNextFetchPolicy: NextFetchPolicyFn = (_current, { reason }) =>
+  reason === 'variables-changed' ? 'cache-first' : 'cache-and-network';
 
 /**
  * Fetch policy for a paginated grid screen, decided ONCE per mount (frozen in a ref —
@@ -88,10 +104,11 @@ type RestoreAwareFetchPolicy = {
  * Returning to the grid via history with a saved tile and a non-empty cached list serves
  * the cached list as-is (`cache-first`): the `cache-and-network` remount refetch would
  * replace it with at most one server-capped page and force the restore loop to page back
- * down to the tile. `nextFetchPolicy` switches back to `cache-and-network` afterwards;
- * `refetch()` is always network-only and `fetchMore` always hits the network, so later
- * reloads and paging are unchanged. Mutations that make cached lists wrong (takenAt edits)
- * evict them, which makes `cachedCount` 0 and takes the normal path.
+ * down to the tile. `nextFetchPolicy` switches back to `cache-and-network` after a fetch,
+ * and to `cache-first` on a variables change (see `gridNextFetchPolicy`); `refetch()` is
+ * always network-only and `fetchMore` always hits the network, so later reloads and paging
+ * are unchanged. Mutations that make cached lists wrong evict them, which makes
+ * `cachedCount` 0 and takes the normal path.
  */
 export const useRestoreAwareFetchPolicy = ({
   restorationKey,
@@ -107,8 +124,8 @@ export const useRestoreAwareFetchPolicy = ({
     const serveFromCache =
       navigationType === NavigationType.Pop && hasSavedEntry && cachedCount > 0;
     decisionRef.current = serveFromCache
-      ? { fetchPolicy: 'cache-first', nextFetchPolicy: 'cache-and-network' }
-      : { fetchPolicy: 'cache-and-network', nextFetchPolicy: 'cache-and-network' };
+      ? { fetchPolicy: 'cache-first', nextFetchPolicy: gridNextFetchPolicy }
+      : { fetchPolicy: 'cache-and-network', nextFetchPolicy: gridNextFetchPolicy };
   }
   return decisionRef.current;
 };

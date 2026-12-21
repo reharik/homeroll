@@ -63,7 +63,7 @@ export const MediaGrid = <T extends ViewableItemVM>({
     nodeCount: nodes.length,
     paging,
   });
-  const { sentinelRef } = useInfiniteScroll({
+  const { markerRef } = useInfiniteScroll({
     ...(paging
       ? paging
       : { hasMore: false, isLoadingMore: false, isSettled: true, loadMore: () => {} }),
@@ -72,13 +72,9 @@ export const MediaGrid = <T extends ViewableItemVM>({
   });
 
   const indexById = useMemo(() => new Map(nodes.map((node, index) => [node.id, index])), [nodes]);
-  const TRIGGER_FROM_END = 8; // at 20/page; tune by feel
-  // Exactly one sentinel, picked in on-screen order: sections can be sorted differently
-  // from fetch order, so per-section or `nodes`-order triggers can land far above the bottom.
-  const triggerId = useMemo(() => {
-    const onScreenOrder = groupedSections?.flatMap((section) => section.items) ?? nodes;
-    return onScreenOrder[Math.max(0, onScreenOrder.length - TRIGGER_FROM_END)]?.id;
-  }, [groupedSections, nodes]);
+  // The next page loads when this marker, after the last tile on screen (under every date
+  // section), comes within the look-ahead of the visible area — see useInfiniteScroll.
+  const endMarker = <EndOfListMarker ref={markerRef} aria-hidden data-testid="media-grid-end" />;
   const renderTiles = (items: T[]) => (
     <TileGrid $columnCounts={columnCounts} $gap={tileGap}>
       {items.map((item) => {
@@ -88,10 +84,8 @@ export const MediaGrid = <T extends ViewableItemVM>({
           (action) => action.operation == null || nodeHasOperation(item, action.operation),
         );
         const mediaItem = getMediaItem(item);
-        const isTrigger = selectionId === triggerId;
         return (
           <MediaGridSelectableItem
-            sentinelRef={isTrigger ? sentinelRef : undefined}
             key={selectionId}
             // Albums return no media item; fall back to the item's own id.
             itemId={mediaItem?.id ?? item.id}
@@ -122,6 +116,7 @@ export const MediaGrid = <T extends ViewableItemVM>({
             {renderTiles(section.items)}
           </MediaGridDateSection>
         ))}
+        {endMarker}
       </GridRoot>
     );
   }
@@ -129,6 +124,7 @@ export const MediaGrid = <T extends ViewableItemVM>({
   return (
     <GridRoot ref={gridRootRef} onClick={onGridClick}>
       {renderTiles(nodes)}
+      {endMarker}
     </GridRoot>
   );
 };
@@ -137,10 +133,25 @@ const GridRoot = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing(4)};
+  /* Positioning context for EndOfListMarker. */
+  position: relative;
   width: 100%;
   max-width: 1400px;
   margin: 0 auto;
   box-sizing: border-box;
+`;
+
+/**
+ * Pinned to the bottom edge of GridRoot. Absolutely positioned so it takes no space and adds
+ * no flex gap; 1px tall because a zero-area target is unreliable for IntersectionObserver.
+ */
+const EndOfListMarker = styled.div`
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  pointer-events: none;
 `;
 
 const TileGrid = styled.div<{ $columnCounts: MediaGridColumnCounts; $gap?: string }>`

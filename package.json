@@ -91,7 +91,7 @@
     "typecheck:e2e": "nx typecheck e2e"
   },
   "dependencies": {
-    "@reharik/smart-enum": "^0.9.0",
+    "@reharik/smart-enum": "^0.11.1",
     "ioc-manifest": "4.2.0",
     "knip": "^6.4.1"
   },

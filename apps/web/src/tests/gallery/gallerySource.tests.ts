@@ -1,15 +1,21 @@
-import { AlbumItemSortBy, SortDir } from '@packages/contracts';
+import { AlbumItemSortBy, MediaItemSortBy, SortDir } from '@packages/contracts';
 import { gallerySourceFromSearchParams } from '../../features/gallery/gallerySource';
 
 describe('gallerySourceFromSearchParams', () => {
-  it('is the library without an album param', () => {
-    expect(gallerySourceFromSearchParams(new URLSearchParams())).toEqual({ kind: 'library' });
+  it('is the library, in the default view, without an album param', () => {
+    const source = gallerySourceFromSearchParams(new URLSearchParams());
+    if (source.kind !== 'library') throw new Error('expected a library source');
+    expect(source.view.sortBy.equals(MediaItemSortBy.takenAt)).toBe(true);
   });
 
   it('is the library for an empty album param', () => {
-    expect(gallerySourceFromSearchParams(new URLSearchParams('album='))).toEqual({
-      kind: 'library',
-    });
+    expect(gallerySourceFromSearchParams(new URLSearchParams('album=')).kind).toBe('library');
+  });
+
+  it('carries the library view from sortBy', () => {
+    const source = gallerySourceFromSearchParams(new URLSearchParams('sortBy=createdAt'));
+    if (source.kind !== 'library') throw new Error('expected a library source');
+    expect(source.view.sortBy.equals(MediaItemSortBy.createdAt)).toBe(true);
   });
 
   it('is the album, in the default view, for album alone', () => {

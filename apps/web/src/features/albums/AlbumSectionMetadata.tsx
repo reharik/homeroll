@@ -6,17 +6,16 @@ import {
   Operation,
   SortDir,
 } from '@packages/contracts';
-import { ArrowDown, ArrowUp, Camera, ChevronDown } from 'lucide-react';
+import { Camera } from 'lucide-react';
 import { DateTime } from 'luxon';
-import { useEffect, useRef, useState } from 'react';
 import { css, styled } from 'styled-components';
 import { contentCount } from '../../domain/formatters/contentNoun';
 import { buildMediaItemUrl } from '../../domain/formatters/mediaItemUrlBuilder';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { GalleryActionItems } from '../../hooks/useMultiSelectGallery';
-import { AnchoredMenu } from '../../ui/AnchoredMenu';
 import { AppModal } from '../../ui/AppModal';
 import { formatActivityDate } from '../../ui/dateDisplay';
+import { SortPicker } from '../../ui/SortPicker';
 import { ReactionCountsVM, ViewerReactionVM } from '../../viewModels/';
 import { PICKER_GRID_COLUMNS } from '../media/grid/gridColumns';
 import { MediaGrid } from '../media/grid/MediaGrid';
@@ -77,16 +76,6 @@ export type MinimalAlbumItemSummaryVM = {
 
 const MOBILE_ALBUM_MEDIA = '(max-width: 768px)';
 
-const SORT_BY_OPTIONS: { value: AlbumItemSortBy; label: string }[] = AlbumItemSortBy.items().map(
-  (x) => ({ value: x, label: x.display }),
-);
-
-const sortByLabel = (sortBy: AlbumItemSortBy): string =>
-  SORT_BY_OPTIONS.find((option) => option.value.equals(sortBy))?.label ?? 'None';
-
-const sortDirLabel = (sortDir: SortDir, sortBy: AlbumItemSortBy): string =>
-  sortDir.equals(SortDir.desc) ? sortBy.displayDesc : sortBy.displayAsc;
-
 const noopMultiSelect: MultiSelectProps = {
   isSelected: () => false,
   handleModifierClick: () => undefined,
@@ -112,9 +101,6 @@ export const AlbumSectionMetadata = ({
   addCoverItemOpen = false,
   setAddCoverItemOpen = () => {},
 }: AlbumSectionMetadataProps) => {
-  const [sortByMenuOpen, setSortOrderMenuOpen] = useState(false);
-  const sortByTriggerRef = useRef<HTMLButtonElement>(null);
-  const sortByMenuRef = useRef<HTMLDivElement>(null);
   const isMobileAlbum = useMediaQuery(MOBILE_ALBUM_MEDIA);
   const isSelecting = selectionCount > 0;
   const showMobileBrowse = isMobileAlbum && !isSelecting;
@@ -123,20 +109,6 @@ export const AlbumSectionMetadata = ({
   // into; the mobile browse/selection headers keep them as their own row.
   const showDesktopHeader = !showMobileBrowse && !showMobileSelection;
 
-  useEffect(() => {
-    if (!sortByMenuOpen) {
-      return;
-    }
-    const handleClick = (event: MouseEvent): void => {
-      const target = event.target as Node;
-      if (sortByTriggerRef.current?.contains(target) || sortByMenuRef.current?.contains(target)) {
-        return;
-      }
-      setSortOrderMenuOpen(false);
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [sortByMenuOpen]);
   const coverMediaUrl = album.coverMedia
     ? buildMediaItemUrl(album.coverMedia.id, MediaAssetKind.thumbnail)
     : undefined;
@@ -184,61 +156,13 @@ export const AlbumSectionMetadata = ({
 
   const renderSortPicker = () =>
     sortBy != null && sortDir != null && onSortOrderChange != null && onSortDirChange != null ? (
-      <AlbumSortPickerRow>
-        <SortOrderPickerWrap>
-          <PickerTextControl
-            ref={sortByTriggerRef}
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={sortByMenuOpen}
-            onClick={() => setSortOrderMenuOpen((open) => !open)}
-          >
-            Sort by {sortByLabel(sortBy)}
-            <ChevronDown size={14} strokeWidth={2} aria-hidden />
-          </PickerTextControl>
-          <AnchoredMenu
-            open={sortByMenuOpen}
-            anchorRef={sortByTriggerRef}
-            menuRef={sortByMenuRef}
-            aria-label="Sort by"
-          >
-            {SORT_BY_OPTIONS.map((option) => (
-              <SortOrderMenuItem
-                key={option.value.value}
-                type="button"
-                role="menuitem"
-                $selected={sortBy.equals(option.value)}
-                onClick={() => {
-                  onSortOrderChange(option.value);
-                  setSortOrderMenuOpen(false);
-                }}
-              >
-                {option.label}
-              </SortOrderMenuItem>
-            ))}
-          </AnchoredMenu>
-        </SortOrderPickerWrap>
-        {/* The default sort ("None") has no user-facing direction to flip. */}
-        {sortBy.equals(DEFAULT_ALBUM_SORT_BY) ? null : (
-          <>
-            <PickerDivider aria-hidden />
-            <PickerTextControl
-              type="button"
-              aria-label={sortDirLabel(sortDir, sortBy)}
-              onClick={() =>
-                onSortDirChange(sortDir.equals(SortDir.desc) ? SortDir.asc : SortDir.desc)
-              }
-            >
-              {sortDir.equals(SortDir.desc) ? (
-                <ArrowDown size={14} strokeWidth={2} aria-hidden />
-              ) : (
-                <ArrowUp size={14} strokeWidth={2} aria-hidden />
-              )}
-              {sortDirLabel(sortDir, sortBy)}
-            </PickerTextControl>
-          </>
-        )}
-      </AlbumSortPickerRow>
+      <SortPicker
+        options={AlbumItemSortBy.items()}
+        sortBy={sortBy}
+        onSortByChange={onSortOrderChange}
+        // The default sort ("None") has no user-facing direction to flip.
+        direction={sortBy.equals(DEFAULT_ALBUM_SORT_BY) ? undefined : { sortDir, onSortDirChange }}
+      />
     ) : null;
 
   return (
@@ -403,79 +327,6 @@ const AlbumMetaMainRow = styled.div`
   gap: ${({ theme }) => theme.spacing(3)};
   width: 100%;
   min-width: 0;
-`;
-
-const AlbumSortPickerRow = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: ${({ theme }) => theme.spacing(1.5)};
-  width: 100%;
-  min-width: 0;
-`;
-
-const SortOrderPickerWrap = styled.div`
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-`;
-
-const PickerTextControl = styled.button`
-  display: inline-flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing(0.25)};
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font-size: ${({ theme }) => theme.fontSize._13};
-  font-weight: ${({ theme }) => theme.weight.regular};
-  color: ${({ theme }) => theme.color.bodyTextMuted};
-  line-height: 1.4;
-  transition: color 0.15s ease;
-
-  &:hover {
-    color: ${({ theme }) => theme.color.bodyText};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.color.textAccent};
-    outline-offset: 2px;
-    border-radius: ${({ theme }) => theme.borderRadius.sm};
-  }
-`;
-
-const PickerDivider = styled.span`
-  width: 1px;
-  height: 12px;
-  background: ${({ theme }) => theme.color.border};
-  flex-shrink: 0;
-`;
-
-const SortOrderMenuItem = styled.button<{ $selected: boolean }>`
-  display: block;
-  width: 100%;
-  padding: ${({ theme }) => theme.spacing(0.75)} ${({ theme }) => theme.spacing(1.5)};
-  border: none;
-  border-radius: ${({ theme }) => theme.borderRadius.sm};
-  background: transparent;
-  color: ${({ theme }) => theme.color.bodyText};
-  font-size: ${({ theme }) => theme.fontSize._13};
-  font-weight: ${({ $selected, theme }) =>
-    $selected ? theme.weight.medium : theme.weight.regular};
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.1s ease;
-
-  &:hover {
-    background: ${({ theme }) => theme.color.bodyElevated};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.color.textAccent};
-    outline-offset: 0;
-  }
 `;
 
 const MobileBrowseHeader = styled.div`

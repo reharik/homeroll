@@ -6,7 +6,11 @@ import { AlbumItemSortBy, SortDir } from '@packages/contracts';
  * fetch the album's ids in the same order as the grid. Everything that reads or writes
  * these params goes through this file, so the grid and the viewer cannot disagree.
  *
- * Defaults (created at, descending) are omitted from the URL. `sortBy` is always resolved
+ * Defaults are omitted from the URL: the sort field when it is the default (created at), and
+ * the direction when it is that field's own `defaultDir` (created at: desc; the others: asc).
+ * So `?sortBy=fileName` means file name ascending. Before each field had its own default,
+ * a missing direction always meant desc; such old links now open in the field's default
+ * direction instead. `sortBy` is always resolved
  * here — never optional — because the GraphQL input requires it and Apollo silently drops
  * `undefined` keys from variables.
  */
@@ -17,22 +21,23 @@ export const VIEWER_ALBUM_PARAM = 'album';
 
 export const DEFAULT_ALBUM_SORT_BY = AlbumItemSortBy.createdAt;
 
-/**
- * The direction a field starts in when the user picks it: names read A–Z, dates newest first.
- * Picking a field resets the direction to this; the toggle flips it from there.
- */
-export const defaultSortDirFor = (sortBy: AlbumItemSortBy): SortDir =>
-  sortBy.equals(AlbumItemSortBy.fileName) ? SortDir.asc : SortDir.desc;
-
 export type AlbumView = {
   sortBy: AlbumItemSortBy;
   sortDir: SortDir;
 };
 
-export const parseAlbumView = (params: URLSearchParams): AlbumView => ({
-  sortBy: AlbumItemSortBy.tryFromKey(params.get(ALBUM_SORT_BY_PARAM)) ?? DEFAULT_ALBUM_SORT_BY,
-  sortDir: SortDir.tryFromKey(params.get(ALBUM_SORT_PARAM)) ?? SortDir.desc,
-});
+/** The direction a sort field starts in (its enum `defaultDir`); omitted from the URL. */
+export const defaultAlbumSortDir = (sortBy: AlbumItemSortBy): SortDir =>
+  SortDir.fromKey(sortBy.defaultDir);
+
+export const parseAlbumView = (params: URLSearchParams): AlbumView => {
+  const sortBy =
+    AlbumItemSortBy.tryFromKey(params.get(ALBUM_SORT_BY_PARAM)) ?? DEFAULT_ALBUM_SORT_BY;
+  return {
+    sortBy,
+    sortDir: SortDir.tryFromKey(params.get(ALBUM_SORT_PARAM)) ?? defaultAlbumSortDir(sortBy),
+  };
+};
 
 /** Returns a copy of `params` with the album view written into it (defaults removed). */
 export const withAlbumView = (params: URLSearchParams, view: AlbumView): URLSearchParams => {
@@ -42,10 +47,12 @@ export const withAlbumView = (params: URLSearchParams, view: AlbumView): URLSear
   } else {
     next.set(ALBUM_SORT_BY_PARAM, view.sortBy.key);
   }
-  if (view.sortDir.equals(SortDir.desc)) {
+  // Read the key first: `equals` is a type guard and narrows the else branch to `never`.
+  const sortDirKey = view.sortDir.key;
+  if (view.sortDir.equals(defaultAlbumSortDir(view.sortBy))) {
     next.delete(ALBUM_SORT_PARAM);
   } else {
-    next.set(ALBUM_SORT_PARAM, 'asc');
+    next.set(ALBUM_SORT_PARAM, sortDirKey);
   }
   return next;
 };

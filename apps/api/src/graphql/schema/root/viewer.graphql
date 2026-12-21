@@ -86,9 +86,13 @@ type MediaItemIdCollectionPayload {
 enum MediaItemSortBy {
   CREATED_AT
     @enumMeta(
+      display: "Recently added"
       props: [
         { name: "column", value: "created_at" }
         { name: "table", value: "media_item" }
+        { name: "displayAsc", value: "Created last" }
+        { name: "displayDesc", value: "Created first" }
+        { name: "defaultDir", value: "asc" }
         { name: "nulls", value: "first" }
       ]
     )
@@ -97,14 +101,9 @@ enum MediaItemSortBy {
       props: [
         { name: "column", value: "taken_at" }
         { name: "table", value: "media_item" }
-        { name: "nulls", value: "first" }
-      ]
-    )
-  FILE_NAME
-    @enumMeta(
-      props: [
-        { name: "column", value: "original_file_name" }
-        { name: "table", value: "media_item" }
+        { name: "displayAsc", value: "Oldest first" }
+        { name: "displayDesc", value: "Newest first" }
+        { name: "defaultDir", value: "asc" }
         { name: "nulls", value: "first" }
       ]
     )
