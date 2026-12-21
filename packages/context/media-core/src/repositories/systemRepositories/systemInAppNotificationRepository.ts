@@ -39,6 +39,6 @@ export const build__SystemInAppNotificationRepository = ({
       .db()('inAppNotification')
       .insert(prepareForDatabase({ ...upsert }))
       .onConflict(['viewerId', 'containerType', 'containerId', 'subjectType', 'subjectId'])
-      .ignore();
+      .merge(['seenAt', 'createdAt', 'actorId', 'kind']);
   },
 });

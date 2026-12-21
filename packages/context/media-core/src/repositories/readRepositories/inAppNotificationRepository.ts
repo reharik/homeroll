@@ -31,7 +31,7 @@ const inAppNotificationFields = [
   'surface',
 ];
 
-type DeleteWhereInput = {
+type MarkSeenWhereInput = {
   viewerId: EntityId;
   containerType: EntityType;
   containerId: EntityId;
@@ -40,8 +40,13 @@ type DeleteWhereInput = {
 
 export interface InAppNotificationRepository extends RequestScopeLifeCycle {
   getInAppNotification: (viewerId: EntityId) => Promise<InAppNotification[]>;
-  deleteWhere: ({ viewerId, containerType, containerId, kind }: DeleteWhereInput) => Promise<void>;
-  deleteByIds: ({ viewerId, ids }: { viewerId: EntityId; ids: EntityId[] }) => Promise<void>;
+  markSeenWhere: ({
+    viewerId,
+    containerType,
+    containerId,
+    kind,
+  }: MarkSeenWhereInput) => Promise<void>;
+  markSeenByIds: ({ viewerId, ids }: { viewerId: EntityId; ids: EntityId[] }) => Promise<void>;
   markSeen: (
     containerType: EntityType,
     viewerId: EntityId,
@@ -58,7 +63,7 @@ export const build__InAppNotificationRepository = ({
     return withEnumRevival(
       uow
         .db()('inAppNotification')
-        .where({ viewerId })
+        .where({ viewerId, seenAt: null })
         .select<InAppNotification[]>(inAppNotificationFields),
       {
         containerType: NotificationContainerType,
@@ -68,29 +73,37 @@ export const build__InAppNotificationRepository = ({
       },
     );
   },
-  deleteWhere: async ({
+  markSeenWhere: async ({
     viewerId,
     containerType,
     containerId,
     kind,
-  }: DeleteWhereInput): Promise<void> => {
-    await uow.db()('inAppNotification').delete().where(
-      prepareForDatabase({
-        viewerId,
-        containerType,
-        containerId,
-        kind,
-      }),
-    );
+  }: MarkSeenWhereInput): Promise<void> => {
+    await uow
+      .db()('inAppNotification')
+      .update({ seenAt: uow.db().fn.now() })
+      .where(
+        prepareForDatabase({
+          viewerId,
+          containerType,
+          containerId,
+          kind,
+          seenAt: null,
+        }),
+      );
   },
-  deleteByIds: async ({
+  markSeenByIds: async ({
     viewerId,
     ids,
   }: {
     viewerId: EntityId;
     ids: EntityId[];
   }): Promise<void> => {
-    await uow.db()('inAppNotification').delete().where({ viewerId }).and.whereIn('id', ids);
+    await uow
+      .db()('inAppNotification')
+      .update({ seenAt: uow.db().fn.now() })
+      .where({ viewerId, seenAt: null })
+      .and.whereIn('id', ids);
   },
 
   // Clears ALL unseen activity at this container (every activity_kind) for the
@@ -100,7 +113,12 @@ export const build__InAppNotificationRepository = ({
     const filterOnContainerId = containerId ? { containerId } : {};
     await uow
       .db()('inAppNotification')
-      .delete()
-      .where({ containerType: containerType.value, ...filterOnContainerId, viewerId });
+      .update({ seenAt: uow.db().fn.now() })
+      .where({
+        containerType: containerType.value,
+        ...filterOnContainerId,
+        viewerId,
+        seenAt: null,
+      });
   },
 });

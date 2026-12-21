@@ -35,7 +35,7 @@ export const build__MarkActivitySeen = ({
   return {
     // inAppNotificationService
     clearBySurface: async ({ containerType, containerId, kind }: ClearBySurfaceCommand) => {
-      await inAppNotificationRepository.deleteWhere({
+      await inAppNotificationRepository.markSeenWhere({
         viewerId,
         containerType: containerType,
         containerId,
@@ -44,7 +44,7 @@ export const build__MarkActivitySeen = ({
       return ok({ success: true });
     },
     clearByIds: async ({ ids }: ClearByIdsCommand) => {
-      await inAppNotificationRepository.deleteByIds({ viewerId, ids }); // viewerId scoped — never delete another viewer's rows by raw id
+      await inAppNotificationRepository.markSeenByIds({ viewerId, ids }); // viewerId scoped — never delete another viewer's rows by raw id
       return ok({ success: true });
     },
   };
