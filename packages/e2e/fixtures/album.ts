@@ -10,6 +10,7 @@ import {
 import { getModal } from './modal';
 import { expectMediaTileVisible } from './navigation';
 import { UPLOAD_TIMEOUT_MS } from './upload';
+import { minimizeUploadPanel } from './uploadPanel';
 
 export type CreatedAlbumResult = {
   albumId: string;
@@ -104,6 +105,7 @@ export const addMediaItemsToNewAlbum = async (
     const toolbar = selectionToolbar(page);
     await expect(toolbar).toBeVisible();
     await expect(toolbar).toContainText(selectionCountLabel(mediaItemIds.length, toolbarVariant));
+    await minimizeUploadPanel(page);
     await toolbar.getByRole('button', { name: 'Add to album' }).click();
   }
 
@@ -183,6 +185,7 @@ export const addMediaItemsToExistingAlbum = async (
   }
 
   if (openModal) {
+    await minimizeUploadPanel(page);
     await page.getByRole('button', { name: 'Add to album' }).click();
     await page.getByRole('menuitem', { name: 'Add from library' }).click();
   }

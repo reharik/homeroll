@@ -4,7 +4,7 @@ import { getDb } from '../../fixtures/db';
 import { expectMediaItemLoaded, selectMediaItems } from '../../fixtures/mediaSelection';
 import { expectPublicMediaDetailUrl } from '../../fixtures/navigation';
 import { expect, test, type UserSession } from '../../fixtures/test';
-import { loginAndOpenLibrary } from '../../fixtures/upload';
+import { getMediaTileIds, loginAndOpenLibrary } from '../../fixtures/upload';
 import {
   createTouchDriver,
   enableVideoUploads,
@@ -28,10 +28,30 @@ type ViewerCase = {
   name: string;
   /** Opens a phone-sized touch context for this viewer. */
   openContext: (browser: Browser) => Promise<BrowserContext>;
-  /** From a fresh page, opens the given item in the viewer. */
-  openItem: (page: Page, mediaItemId: string) => Promise<void>;
+  /** From a fresh page, opens the gallery grid this viewer is reached from. */
+  openGrid: (page: Page) => Promise<void>;
+  /** On that open grid, opens the given item's tile in the viewer. */
+  openTile: (page: Page, mediaItemId: string) => Promise<void>;
   /** The public viewer is read-only, so its action bar has no React button. */
   hasReactButton: boolean;
+};
+
+/** From a fresh page, opens the given item in the viewer. */
+const openItem = async (viewer: ViewerCase, page: Page, mediaItemId: string): Promise<void> => {
+  await viewer.openGrid(page);
+  await viewer.openTile(page, mediaItemId);
+};
+
+/**
+ * The given items in the order the viewer's grid lists them, and so the order the viewer
+ * steps through them. The grid sorts by taken date (newest first, undated first) and the
+ * test assets are picked at random, so upload order says nothing about which comes next.
+ */
+const gridOrderOf = async (page: Page, mediaItemIds: string[]): Promise<string[]> => {
+  await expect
+    .poll(async () => (await getMediaTileIds(page)).filter((id) => mediaItemIds.includes(id)))
+    .toHaveLength(mediaItemIds.length);
+  return (await getMediaTileIds(page)).filter((id) => mediaItemIds.includes(id));
 };
 
 /** Selects the items in the owner's library and returns a public share URL for them. */
@@ -54,8 +74,10 @@ const viewerCases = (userA: UserSession, shareUrl: string): ViewerCase[] => [
       await loginViaApi(context, userA.user);
       return context;
     },
-    openItem: async (page, mediaItemId) => {
+    openGrid: async (page) => {
       await page.goto('/media');
+    },
+    openTile: async (page, mediaItemId) => {
       await page.getByTestId(`media-tile-${mediaItemId}`).getByRole('link').first().click();
       await expect(page).toHaveURL(new RegExp(`/media/${mediaItemId}(\\?.*)?$`));
     },
@@ -65,8 +87,10 @@ const viewerCases = (userA: UserSession, shareUrl: string): ViewerCase[] => [
     name: 'public viewer',
     openContext: (browser) =>
       browser.newContext({ viewport: MOBILE_VIEWPORT, hasTouch: true, storageState: undefined }),
-    openItem: async (page, mediaItemId) => {
+    openGrid: async (page) => {
       await page.goto(shareUrl);
+    },
+    openTile: async (page, mediaItemId) => {
       await page.getByTestId(`media-tile-${mediaItemId}`).getByRole('link').first().click();
       await expectPublicMediaDetailUrl(page, mediaItemId);
     },
@@ -159,17 +183,21 @@ test.describe('Media Viewer', () => {
       browser,
       grabTestImages,
     }) => {
-      const [first, second] = await setup(grabTestImages, userA, 2);
-      const shareUrl = await createPublicLink(userA.page, [first.id, second.id]);
+      const uploaded = await setup(grabTestImages, userA, 2);
+      const uploadedIds = uploaded.map((item) => item.id);
+      const shareUrl = await createPublicLink(userA.page, uploadedIds);
 
       for (const viewer of viewerCases(userA, shareUrl)) {
         const context = await viewer.openContext(browser);
         try {
           const page = await context.newPage();
-          await viewer.openItem(page, first.id);
-          await expectMediaItemLoaded(page, first.id);
+          // Start on the grid's first item, so the next item is the other one in grid order.
+          await viewer.openGrid(page);
+          const [first, second] = await gridOrderOf(page, uploadedIds);
+          await viewer.openTile(page, first);
+          await expectMediaItemLoaded(page, first);
           const touch = await createTouchDriver(page);
-          const photo = await centreOf(page.getByTestId(first.id));
+          const photo = await centreOf(page.getByTestId(first));
 
           await test.step(`${viewer.name}: chrome is visible on open`, async () => {
             await expectChrome(page, true);
@@ -191,7 +219,7 @@ test.describe('Media Viewer', () => {
             await touch.tap(photo.x, photo.y);
             await expectChrome(page, false);
             await touch.drag(right, left);
-            await expectMediaItemLoaded(page, second.id);
+            await expectMediaItemLoaded(page, second);
             await expectChrome(page, false);
           });
 
@@ -199,7 +227,7 @@ test.describe('Media Viewer', () => {
             await touch.tap(photo.x, photo.y);
             await expectChrome(page, true);
             await touch.drag(left, right);
-            await expectMediaItemLoaded(page, first.id);
+            await expectMediaItemLoaded(page, first);
             await expectChrome(page, true);
           });
         } finally {
@@ -226,7 +254,7 @@ test.describe('Media Viewer', () => {
         const context = await viewer.openContext(browser);
         try {
           const page = await context.newPage();
-          await viewer.openItem(page, gallery.videoId);
+          await openItem(viewer, page, gallery.videoId);
           await expect(viewerVideo(page)).toBeVisible();
           await waitForPlaying(page);
           await startSyncProbe(page);

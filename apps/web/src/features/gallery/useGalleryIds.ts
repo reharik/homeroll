@@ -5,11 +5,8 @@ import {
   ViewerLibraryMediaItemIdsDocument,
 } from '../../graphql/generated/types';
 import { albumViewSort } from '../albums/albumViewParams';
-import {
-  LIBRARY_GALLERY_SORT,
-  PUBLIC_ALBUM_GALLERY_SORT,
-  type GallerySource,
-} from './gallerySource';
+import { libraryViewSort } from '../media/libraryViewParams';
+import { PUBLIC_ALBUM_GALLERY_SORT, type GallerySource } from './gallerySource';
 
 /**
  * The server ignores pageInfo on the id fields and returns the whole list (capped at
@@ -33,7 +30,9 @@ export const useGalleryIds = (source: GallerySource): string[] | undefined => {
     ViewerLibraryMediaItemIdsDocument,
     source.kind === 'library'
       ? {
-          variables: { collectionInfo: { pageInfo: ALL_IDS_PAGE_INFO, ...LIBRARY_GALLERY_SORT } },
+          variables: {
+            collectionInfo: { pageInfo: ALL_IDS_PAGE_INFO, ...libraryViewSort(source.view) },
+          },
           fetchPolicy: 'no-cache',
         }
       : skipToken,

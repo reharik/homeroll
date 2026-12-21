@@ -1,21 +1,21 @@
 import {
+  AlbumItemSortBy,
   MediaAssetKind,
   MediaItemStatus,
   MediaKind,
   Operation,
   SortDir,
 } from '@packages/contracts';
-import { ArrowDown, ArrowUp, Camera, ChevronDown } from 'lucide-react';
+import { Camera } from 'lucide-react';
 import { DateTime } from 'luxon';
-import { useEffect, useRef, useState } from 'react';
 import { css, styled } from 'styled-components';
 import { contentCount } from '../../domain/formatters/contentNoun';
 import { buildMediaItemUrl } from '../../domain/formatters/mediaItemUrlBuilder';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { GalleryActionItems } from '../../hooks/useMultiSelectGallery';
-import { AnchoredMenu } from '../../ui/AnchoredMenu';
 import { AppModal } from '../../ui/AppModal';
 import { formatActivityDate } from '../../ui/dateDisplay';
+import { SortPicker } from '../../ui/SortPicker';
 import { ReactionCountsVM, ViewerReactionVM } from '../../viewModels/';
 import { PICKER_GRID_COLUMNS } from '../media/grid/gridColumns';
 import { MediaGrid } from '../media/grid/MediaGrid';
@@ -23,17 +23,16 @@ import { MediaGridTile } from '../media/grid/MediaGridTile';
 import type { MultiSelectProps } from '../media/grid/types';
 import { buildAlbumBrowseSubtitle } from './albumBrowseSubtitle';
 import { AlbumSelectionActions } from './AlbumSelectionActions';
-
-export type AlbumGroupBy = 'ungrouped' | 'takenDate';
+import { DEFAULT_ALBUM_SORT_BY } from './albumViewParams';
 
 type AlbumSectionMetadataProps = {
   count: number;
   album: MinimalAlbumSummaryVM;
   metaCompact: boolean;
   albumItems: MinimalAlbumItemSummaryVM[];
-  groupBy?: AlbumGroupBy;
+  sortBy?: AlbumItemSortBy;
   sortDir?: SortDir;
-  onGroupByChange?: (groupBy: AlbumGroupBy) => void;
+  onSortOrderChange?: (sortBy: AlbumItemSortBy) => void;
   onSortDirChange?: (sortDir: SortDir) => void;
   onSelectCover?: (mediaId: string) => void;
   addCoverItemOpen?: boolean;
@@ -77,17 +76,6 @@ export type MinimalAlbumItemSummaryVM = {
 
 const MOBILE_ALBUM_MEDIA = '(max-width: 768px)';
 
-const GROUP_BY_OPTIONS: { value: AlbumGroupBy; label: string }[] = [
-  { value: 'ungrouped', label: 'Ungrouped' },
-  { value: 'takenDate', label: 'Taken date' },
-];
-
-const groupByLabel = (groupBy: AlbumGroupBy): string =>
-  GROUP_BY_OPTIONS.find((option) => option.value === groupBy)?.label ?? 'None';
-
-const sortDirLabel = (sortDir: SortDir): string =>
-  sortDir.equals(SortDir.desc) ? 'Newest first' : 'Oldest first';
-
 const noopMultiSelect: MultiSelectProps = {
   isSelected: () => false,
   handleModifierClick: () => undefined,
@@ -100,9 +88,9 @@ export const AlbumSectionMetadata = ({
   album,
   metaCompact,
   albumItems,
-  groupBy,
+  sortBy,
   sortDir,
-  onGroupByChange,
+  onSortOrderChange,
   onSortDirChange,
   onSelectCover,
   headerActions,
@@ -113,9 +101,6 @@ export const AlbumSectionMetadata = ({
   addCoverItemOpen = false,
   setAddCoverItemOpen = () => {},
 }: AlbumSectionMetadataProps) => {
-  const [groupByMenuOpen, setGroupByMenuOpen] = useState(false);
-  const groupByTriggerRef = useRef<HTMLButtonElement>(null);
-  const groupByMenuRef = useRef<HTMLDivElement>(null);
   const isMobileAlbum = useMediaQuery(MOBILE_ALBUM_MEDIA);
   const isSelecting = selectionCount > 0;
   const showMobileBrowse = isMobileAlbum && !isSelecting;
@@ -124,20 +109,6 @@ export const AlbumSectionMetadata = ({
   // into; the mobile browse/selection headers keep them as their own row.
   const showDesktopHeader = !showMobileBrowse && !showMobileSelection;
 
-  useEffect(() => {
-    if (!groupByMenuOpen) {
-      return;
-    }
-    const handleClick = (event: MouseEvent): void => {
-      const target = event.target as Node;
-      if (groupByTriggerRef.current?.contains(target) || groupByMenuRef.current?.contains(target)) {
-        return;
-      }
-      setGroupByMenuOpen(false);
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [groupByMenuOpen]);
   const coverMediaUrl = album.coverMedia
     ? buildMediaItemUrl(album.coverMedia.id, MediaAssetKind.thumbnail)
     : undefined;
@@ -184,55 +155,14 @@ export const AlbumSectionMetadata = ({
   };
 
   const renderSortPicker = () =>
-    groupBy != null && sortDir != null && onGroupByChange != null && onSortDirChange != null ? (
-      <AlbumSortPickerRow>
-        <GroupByPickerWrap>
-          <PickerTextControl
-            ref={groupByTriggerRef}
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={groupByMenuOpen}
-            onClick={() => setGroupByMenuOpen((open) => !open)}
-          >
-            Group by {groupByLabel(groupBy)}
-            <ChevronDown size={14} strokeWidth={2} aria-hidden />
-          </PickerTextControl>
-          <AnchoredMenu
-            open={groupByMenuOpen}
-            anchorRef={groupByTriggerRef}
-            menuRef={groupByMenuRef}
-            aria-label="Group by"
-          >
-            {GROUP_BY_OPTIONS.map((option) => (
-              <GroupByMenuItem
-                key={option.value}
-                type="button"
-                role="menuitem"
-                $selected={groupBy === option.value}
-                onClick={() => {
-                  onGroupByChange(option.value);
-                  setGroupByMenuOpen(false);
-                }}
-              >
-                {option.label}
-              </GroupByMenuItem>
-            ))}
-          </AnchoredMenu>
-        </GroupByPickerWrap>
-        <PickerDivider aria-hidden />
-        <PickerTextControl
-          type="button"
-          aria-label={sortDirLabel(sortDir)}
-          onClick={() => onSortDirChange(sortDir.equals(SortDir.desc) ? SortDir.asc : SortDir.desc)}
-        >
-          {sortDir.equals(SortDir.desc) ? (
-            <ArrowDown size={14} strokeWidth={2} aria-hidden />
-          ) : (
-            <ArrowUp size={14} strokeWidth={2} aria-hidden />
-          )}
-          {sortDirLabel(sortDir)}
-        </PickerTextControl>
-      </AlbumSortPickerRow>
+    sortBy != null && sortDir != null && onSortOrderChange != null && onSortDirChange != null ? (
+      <SortPicker
+        options={AlbumItemSortBy.items()}
+        sortBy={sortBy}
+        onSortByChange={onSortOrderChange}
+        // The default sort ("None") has no user-facing direction to flip.
+        direction={sortBy.equals(DEFAULT_ALBUM_SORT_BY) ? undefined : { sortDir, onSortDirChange }}
+      />
     ) : null;
 
   return (
@@ -397,79 +327,6 @@ const AlbumMetaMainRow = styled.div`
   gap: ${({ theme }) => theme.spacing(3)};
   width: 100%;
   min-width: 0;
-`;
-
-const AlbumSortPickerRow = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: ${({ theme }) => theme.spacing(1.5)};
-  width: 100%;
-  min-width: 0;
-`;
-
-const GroupByPickerWrap = styled.div`
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-`;
-
-const PickerTextControl = styled.button`
-  display: inline-flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing(0.25)};
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font-size: ${({ theme }) => theme.fontSize._13};
-  font-weight: ${({ theme }) => theme.weight.regular};
-  color: ${({ theme }) => theme.color.bodyTextMuted};
-  line-height: 1.4;
-  transition: color 0.15s ease;
-
-  &:hover {
-    color: ${({ theme }) => theme.color.bodyText};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.color.textAccent};
-    outline-offset: 2px;
-    border-radius: ${({ theme }) => theme.borderRadius.sm};
-  }
-`;
-
-const PickerDivider = styled.span`
-  width: 1px;
-  height: 12px;
-  background: ${({ theme }) => theme.color.border};
-  flex-shrink: 0;
-`;
-
-const GroupByMenuItem = styled.button<{ $selected: boolean }>`
-  display: block;
-  width: 100%;
-  padding: ${({ theme }) => theme.spacing(0.75)} ${({ theme }) => theme.spacing(1.5)};
-  border: none;
-  border-radius: ${({ theme }) => theme.borderRadius.sm};
-  background: transparent;
-  color: ${({ theme }) => theme.color.bodyText};
-  font-size: ${({ theme }) => theme.fontSize._13};
-  font-weight: ${({ $selected, theme }) =>
-    $selected ? theme.weight.medium : theme.weight.regular};
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.1s ease;
-
-  &:hover {
-    background: ${({ theme }) => theme.color.bodyElevated};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.color.textAccent};
-    outline-offset: 0;
-  }
 `;
 
 const MobileBrowseHeader = styled.div`

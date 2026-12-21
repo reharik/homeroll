@@ -1,16 +1,20 @@
-import { ApolloClient, ApolloLink, HttpLink, InMemoryCache } from '@apollo/client';
+import {
+  ApolloClient,
+  ApolloLink,
+  HttpLink,
+  InMemoryCache,
+  type TypePolicies,
+} from '@apollo/client';
 import { SetContextLink } from '@apollo/client/link/context';
 import { enumRegistry } from '@packages/contracts';
-import { patchSchemaEnumSerializers } from '@reharik/smart-enum/graphql';
+import { mergeTypePolicies, patchSchemaEnumSerializers } from '@reharik/smart-enum/graphql';
 import { withScalars } from 'apollo-link-scalars';
 import { buildSchema } from 'graphql';
 import { DateTime } from 'luxon';
 import { config } from '../config';
 import { smartEnumTypePolicies } from './generated/graphql-smart-enum-type-policies';
 import sdl from './generated/schema.graphql?raw';
-import { mergeTypePolicies } from './mergeTypePolicies';
 import { nestedPagePagination } from './nestedPagePagination';
-
 // Build a runtime GraphQLSchema instance from the SDL.
 const schema = buildSchema(sdl);
 patchSchemaEnumSerializers(schema, enumRegistry);
@@ -50,7 +54,7 @@ const accessModeLink = new SetContextLink((prevContext) => {
 export const apolloClient = new ApolloClient({
   link: ApolloLink.from([scalarLink, accessModeLink, httpLink]),
   cache: new InMemoryCache({
-    typePolicies: mergeTypePolicies(
+    typePolicies: mergeTypePolicies<TypePolicies>(
       // Generated read policies that rehydrate enum string values into smart-enum
       // instances. Applied at the root so any type with smart-enum fields is covered
       // regardless of whether it has its own hand-written policy below.
@@ -75,11 +79,11 @@ export const apolloClient = new ApolloClient({
             albums: nestedPagePagination(),
             // Keyed by sort: Library (takenAt) and the add-to-album picker (createdAt)
             // query this field with different orders and must not share one list.
-            // JSON.stringify, not template interpolation: sort args may be smart-enum
-            // instances, which have toJSON but no toString ("[object Object]").
+            // Plain interpolation is safe: mergeTypePolicies wraps every keyArgs function so
+            // smart-enum args arrive as their wire values (e.g. "TAKEN_AT"), not instances.
             mediaItems: nestedPagePagination(
               (args) =>
-                `s:${JSON.stringify(args?.input?.collectionInfo?.sortBy)}:${JSON.stringify(args?.input?.collectionInfo?.sortDir)}`,
+                `s:${args?.input?.collectionInfo?.sortBy}:${args?.input?.collectionInfo?.sortDir}`,
             ),
             sharedWithMeAlbums: nestedPagePagination(),
 
@@ -111,12 +115,11 @@ export const apolloClient = new ApolloClient({
         Album: {
           keyFields: ['id'],
           fields: {
-            // JSON.stringify, not template interpolation: the sort args arrive as smart-enum
-            // instances (variables pass through to keyArgs untouched), which have toJSON but
-            // no toString — interpolation made every sort "[object Object]" and shared one list.
+            // Keyed by sort (field + direction) so each sort keeps its own cached list. Smart-enum
+            // args reach this function as wire values via mergeTypePolicies' keyArgs wrapper.
             items: nestedPagePagination(
               (args) =>
-                `s:${JSON.stringify(args?.input?.collectionInfo?.sortBy)}:${JSON.stringify(args?.input?.collectionInfo?.sortDir)}`,
+                `s:${args?.input?.collectionInfo?.sortBy}:${args?.input?.collectionInfo?.sortDir}`,
             ),
             // and comments if applicable
           },
@@ -124,6 +127,7 @@ export const apolloClient = new ApolloClient({
         PublicAlbum: {
           keyFields: ['id'],
           fields: {
+            // Keyed by sort, like Album.items.
             items: nestedPagePagination(
               (args) =>
                 `s:${args?.input?.collectionInfo?.sortBy}:${args?.input?.collectionInfo?.sortDir}`,

@@ -36,7 +36,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1028.0",
     "@packages/contracts": "*",
     "@packages/infrastructure": "*",
-    "@reharik/smart-enum": "^0.9.0",
+    "@reharik/smart-enum": "^0.11.1",
     "@reharik/smart-enum-knex": "^0.1.0",
     "knex": "^3.1.0"
   },

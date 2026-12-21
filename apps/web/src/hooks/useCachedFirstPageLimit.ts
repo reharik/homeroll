@@ -34,32 +34,57 @@ export const limitCoveringLoaded = (loadedCount: number): number =>
  * different album or sort), never as pages load — changing it would change the query
  * variables and trigger another fetch. `cachedCount` (frozen alongside) feeds the
  * serve-from-cache decision in `useRestoreAwareFetchPolicy`.
+ *
+ * Switching to a key with nothing cached (a sort not yet visited) seeds the limit from how
+ * many nodes the previous key currently holds — read from the cache, so pages added by
+ * fetchMore count — so the new sort's first request covers what the user had loaded instead
+ * of starting at one default page. Seeding only happens within one `scopeKey` (the album, or
+ * the library), so one album is never seeded from another. `cachedCount` stays 0 for a
+ * seeded key: nothing is cached for it, and the serve-from-cache decision must see that.
  */
 export const useCachedFirstPageLimit = <TData, TVariables extends OperationVariables>({
   query,
   firstPageVariables,
   countCachedNodes,
   cacheKey,
+  scopeKey,
 }: {
   query: TypedDocumentNode<TData, TVariables>;
   firstPageVariables: TVariables;
   countCachedNodes: (data: TData) => number | undefined;
   cacheKey: string;
+  /** The collection the keys belong to; a new key is seeded only from the same scope. */
+  scopeKey: string;
 }): { limit: number; cachedCount: number } => {
   const client = useApolloClient();
-  const frozenRef = useRef<{ cacheKey: string; limit: number; cachedCount: number } | null>(null);
+  const frozenRef = useRef<{
+    cacheKey: string;
+    scopeKey: string;
+    firstPageVariables: TVariables;
+    limit: number;
+    cachedCount: number;
+  } | null>(null);
 
   if (frozenRef.current?.cacheKey !== cacheKey) {
-    let cachedCount = 0;
-    try {
-      const data = client.readQuery({ query, variables: firstPageVariables });
-      cachedCount = data == null ? 0 : (countCachedNodes(data) ?? 0);
-    } catch {
-      cachedCount = 0;
-    }
+    const countCached = (variables: TVariables): number => {
+      try {
+        const data = client.readQuery({ query, variables });
+        return data == null ? 0 : (countCachedNodes(data) ?? 0);
+      } catch {
+        return 0;
+      }
+    };
+    const previous = frozenRef.current;
+    const cachedCount = countCached(firstPageVariables);
+    const seedCount =
+      cachedCount === 0 && previous != null && previous.scopeKey === scopeKey
+        ? countCached(previous.firstPageVariables)
+        : cachedCount;
     frozenRef.current = {
       cacheKey,
-      limit: limitCoveringLoaded(cachedCount),
+      scopeKey,
+      firstPageVariables,
+      limit: limitCoveringLoaded(seedCount),
       cachedCount,
     };
   }

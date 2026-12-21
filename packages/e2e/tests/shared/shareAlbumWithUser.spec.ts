@@ -4,6 +4,7 @@ import {
   expectAlbumGalleryItems,
   removeMediaItemsFromAlbum,
 } from '../../fixtures/album';
+import { expectAlbumSortOptions } from '../../fixtures/albumSort';
 import { loginViaUi } from '../../fixtures/auth';
 import { sectionMarker } from '../../fixtures/emailMarkers';
 import {
@@ -79,6 +80,9 @@ test.describe('Share an album with an existing user', () => {
           absentIds: [d.id],
         });
       });
+      await test.step('USER A (owner): sort options order the album grid', async () => {
+        await expectAlbumSortOptions(userA.page, albumId);
+      });
       await test.step('USER B: Sees unseen-activity dot for the new item', async () => {
         // Land on a non-album page: opening the album marks its activity seen and
         // clears the dot, so the flag must be checked before re-opening it. A's add
@@ -108,6 +112,9 @@ test.describe('Share an album with an existing user', () => {
             { timeout: 30_000 },
           )
           .toBe(true);
+      });
+      await test.step('USER B (grantee): sort options order the album grid', async () => {
+        await expectAlbumSortOptions(userB.page, albumId);
       });
 
       await removeMediaItemsFromAlbum(userA.page, [c.id]);
