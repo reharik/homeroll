@@ -1,10 +1,10 @@
 import {
-  ActivitySurface,
   EntityId,
   InAppNotificationType,
   NotificationContainerType,
   NotificationKind,
   NotificationSubjectType,
+  ReactionEmoji,
 } from '@packages/contracts';
 import { RequestScopeLifeCycle } from '@packages/infrastructure';
 import { prepareForDatabase } from '@reharik/smart-enum';
@@ -27,10 +27,16 @@ export type InAppNotification = {
   subjectId: EntityId;
   kind: InAppNotificationType;
   actorId: EntityId;
-  surface: ActivitySurface;
+  eventId: string;
+  correlationId: string;
+  commentId?: EntityId;
+  mediaItemId?: EntityId;
+  albumId?: EntityId;
+  reactionKind?: ReactionEmoji;
 };
 
 type InAppNotificationInput = Omit<InAppNotification, 'kind'> & { kind: NotificationKind };
+
 export const build__SystemInAppNotificationRepository = ({
   uow,
 }: SystemInAppNotificationRepositoryDeps): SystemInAppNotificationRepository => ({
@@ -38,7 +44,7 @@ export const build__SystemInAppNotificationRepository = ({
     await uow
       .db()('inAppNotification')
       .insert(prepareForDatabase({ ...upsert }))
-      .onConflict(['viewerId', 'containerType', 'containerId', 'subjectType', 'subjectId'])
-      .merge(['seenAt', 'createdAt', 'actorId', 'kind']);
+      .onConflict(['viewerId', 'eventId'])
+      .ignore();
   },
 });

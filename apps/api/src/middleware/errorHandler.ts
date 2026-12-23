@@ -31,7 +31,7 @@ export const build__ErrorHandler =
         status: ctx.status,
         method: ctx.method,
         path: ctx.path,
-        requestId: ctx.get('x-request-id') || undefined,
+        requestId: ctx.state.requestId || undefined,
         isHttpError: err instanceof HttpError,
         expose: err instanceof HttpError ? err.expose : false,
       });

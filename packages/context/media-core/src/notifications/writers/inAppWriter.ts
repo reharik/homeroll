@@ -1,11 +1,5 @@
-import { ActivitySurface, NotificationKind } from '@packages/contracts';
 import { RequestScopeLifeCycle } from '@packages/infrastructure';
-import { EnumSubset } from '@reharik/smart-enum';
-import {
-  MediaItemOwner,
-  SystemInAppNotificationRepository,
-  SystemMediaItemRepository,
-} from '../../repositories';
+import { SystemInAppNotificationRepository } from '../../repositories';
 import { ResolvedNotification } from '../types';
 
 export interface InAppWriter extends NotificationWriter {
@@ -17,7 +11,6 @@ export interface NotificationWriter extends RequestScopeLifeCycle {
 }
 type Deps = {
   systemInAppNotificationRepository: SystemInAppNotificationRepository;
-  systemMediaItemRepository: SystemMediaItemRepository;
 };
 
 // Dumb mapper: canonical -> in_app_notification row.
@@ -25,28 +18,10 @@ type Deps = {
 // - stores actorId (needs a new actor_id column — see migration)
 // - no channel / attempts (those are async/queue concepts)
 export const build__InAppWriter =
-  ({ systemInAppNotificationRepository, systemMediaItemRepository }: Deps): InAppWriter =>
+  ({ systemInAppNotificationRepository }: Deps): InAppWriter =>
   async (n) => {
-    type possibleInAppNotificationKinds = EnumSubset<
-      NotificationKind,
-      'albumShared' | 'itemAdded' | 'commentPosted' | 'replyPosted'
-    >;
-    const kind = n.kind as possibleInAppNotificationKinds;
-    let item: MediaItemOwner;
-    if (kind.equals(NotificationKind.replyPosted)) {
-      item = await systemMediaItemRepository.getMediaItemById(n.containerId);
-    }
     await Promise.all(
       n.recipients.map((r) => {
-        const surface = kind.match<ActivitySurface>({
-          albumShared: () => ActivitySurface.sharedAlbums,
-          itemAdded: () => ActivitySurface.sharedAlbums,
-          commentPosted: () => ActivitySurface.recent,
-          replyPosted: () =>
-            // item is guaranteed assigned here, but only by convention
-            item.ownerId === r.id ? ActivitySurface.recent : ActivitySurface.sharedAlbums,
-        });
-
         return systemInAppNotificationRepository.upsertActivityRow({
           id: crypto.randomUUID(),
           viewerId: r.id,
@@ -56,7 +31,12 @@ export const build__InAppWriter =
           subjectType: n.subjectType,
           subjectId: n.subjectId,
           kind: n.kind,
-          surface,
+          eventId: n.eventId,
+          correlationId: n.correlationId,
+          albumId: 'albumId' in n ? n.albumId : undefined,
+          mediaItemId: 'mediaItemId' in n ? n.mediaItemId : undefined,
+          commentId: 'commentId' in n ? n.commentId : undefined,
+          reactionKind: 'reactionKind' in n ? n.reactionKind : undefined,
         });
       }),
     );

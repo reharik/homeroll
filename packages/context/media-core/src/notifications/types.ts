@@ -3,6 +3,7 @@ import {
   NotificationContainerType,
   NotificationKind,
   NotificationSubjectType,
+  ReactionEmoji,
 } from '@packages/contracts';
 import { RequestScopeLifeCycle } from '@packages/infrastructure';
 import { DomainEvent } from '../domainEvents';
@@ -14,18 +15,38 @@ export type NotificationBranch = 'inAppWriter' | 'asyncWriter';
 // Email/name hydration for the actual send happens later in the async batcher.
 export type Recipient = Pick<UserContact, 'id' | 'userStatus'>;
 
-// The canonical intermediate. Resolved ONCE per event, branch-agnostic.
-// Both writers map from this — all variability lives upstream in the strategy.
-export type ResolvedNotification = {
+type ResolvedBase = {
   recipients: Recipient[];
   actorId: EntityId;
   containerType: NotificationContainerType; // container / context
   containerId: EntityId;
   subjectType: NotificationSubjectType; // most-specific entity; == container when none finer; authorization for token cases
   subjectId: EntityId;
-  kind: NotificationKind; // resolved here — the reply/root fork is already applied
   accessGrantId?: EntityId; // the grant this was minted for; absent for the activity kinds
+  eventId: string;
+  correlationId: string;
 };
+
+type CommentKinds = typeof NotificationKind.commentPosted | typeof NotificationKind.replyPosted;
+export type ResolvedNotification =
+  | (ResolvedBase & {
+      kind: typeof NotificationKind.itemAdded;
+      albumId: string;
+      mediaItemId: string;
+    })
+  | (ResolvedBase & {
+      kind: typeof NotificationKind.albumShared | typeof NotificationKind.guestAlbumShared;
+      albumId: string;
+    })
+  | (ResolvedBase & { kind: typeof NotificationKind.albumShared; albumId: string })
+  | (ResolvedBase & { kind: CommentKinds; commentId: string; mediaItemId: string })
+  | (ResolvedBase & { kind: CommentKinds; commentId: string; albumId: string })
+  | (ResolvedBase & {
+      kind: typeof NotificationKind.reactionAdded;
+      commentId?: string;
+      mediaItemId: string;
+      reactionKind: ReactionEmoji;
+    });
 
 // One per event kind. `branches` declares routing — the grid holes live here,
 // as data, not as missing files.
@@ -35,5 +56,5 @@ export interface NotificationStrategy<
   name: string; // log identity — which strategy won the dispatcher's kind lookup
   handles: K[];
   branches: NotificationBranch[];
-  resolve: (event: Extract<DomainEvent, { kind: K }>) => Promise<ResolvedNotification>;
+  resolve: (event: Extract<DomainEvent, { kind: K }>) => Promise<ResolvedNotification | undefined>;
 }

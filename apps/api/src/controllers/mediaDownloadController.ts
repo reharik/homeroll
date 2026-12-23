@@ -48,9 +48,6 @@ export const build__mediaDownloadController = ({
         mediaItemId: mediaId,
       }),
     );
-    console.log(`************mediaItem.status************`);
-    console.log(mediaItem?.status);
-    console.log(`********END mediaItem.status************`);
     if (!mediaItem || !mediaItem.status.equals(MediaItemStatus.ready)) {
       ctx.status = 404;
       ctx.body = { error: AppErrorCollection.mediaItem.MediaItemNotFound };

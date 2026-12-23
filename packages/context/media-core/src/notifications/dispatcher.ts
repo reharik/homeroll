@@ -41,7 +41,9 @@ export const build__NotificationDispatcher = ({
       });
 
       const resolved = await strategy.resolve(event);
-
+      if (!resolved) {
+        return;
+      }
       // UNIFORM GUARDS — applied once, both branches inherit:
       //  - self-guard: never notify the actor (may already be enforced upstream in
       //    the emitter; harmless belt-and-suspenders here).

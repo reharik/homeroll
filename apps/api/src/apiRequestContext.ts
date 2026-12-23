@@ -3,6 +3,7 @@ import { ScopeRoot } from 'ioc-manifest';
 import { AuthController } from './controllers/authController';
 import { MediaDownloadController } from './controllers/mediaDownloadController';
 import { LogContext } from './types/logContext';
+import { RequestContext } from '@packages/media-core';
 
 /**
  * The entry points a REST request may reach.
@@ -28,7 +29,10 @@ type ApiRequestContextDeps = {
 export const build__ApiRequestContext = ({
   authController,
   mediaDownloadController,
-}: ApiRequestContextDeps): ScopeRoot<ApiRequestContext, { logContext: LogContext }> => ({
+}: ApiRequestContextDeps): ScopeRoot<
+  ApiRequestContext,
+  { logContext: LogContext; requestContext: RequestContext }
+> => ({
   authController,
   mediaDownloadController,
 });

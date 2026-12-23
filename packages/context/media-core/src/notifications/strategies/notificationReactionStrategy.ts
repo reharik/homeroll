@@ -1,10 +1,10 @@
-import { EntityType, NotificationKind } from '@packages/contracts';
+import { EntityType, NotificationKind, ReactionEmoji } from '@packages/contracts';
 import {
   SystemCommentRepository,
   SystemMediaItemRepository,
   SystemUserRepository,
 } from '../../repositories';
-import { NotificationStrategy } from '../types';
+import { NotificationStrategy, ResolvedNotification } from '../types';
 
 type Deps = {
   systemCommentRepository: SystemCommentRepository;
@@ -22,8 +22,8 @@ export const build__NotificationReactionStrategy = ({
 }: Deps): NotificationStrategy<'reactionAdded'> => ({
   name: 'NotificationReactionStrategy',
   handles: ['reactionAdded'],
-  branches: ['asyncWriter'], // <- the grid hole, as data
-  resolve: async (event) => {
+  branches: ['asyncWriter', 'inAppWriter'], // <- the grid hole, as data
+  resolve: async (event): Promise<ResolvedNotification | undefined> => {
     let recipientId;
     if (event.containerType.equals(EntityType.comment)) {
       recipientId = (await systemCommentRepository.getCommentById(event.containerId)).authorId;
@@ -32,7 +32,7 @@ export const build__NotificationReactionStrategy = ({
     } else {
       throw new Error('[Notification recipientStrategy]: invalid container type');
     }
-
+    if (event.reactionKind.equals(ReactionEmoji.comment)) return;
     const [recipient] = await systemUserRepository.getUserContacts([recipientId]);
 
     return {
@@ -43,6 +43,11 @@ export const build__NotificationReactionStrategy = ({
       subjectType: event.containerType, // degenerate: subject == container
       subjectId: event.containerId,
       kind: NotificationKind.reactionAdded,
+      eventId: event.eventId,
+      correlationId: event.correlationId,
+      reactionKind: event.reactionKind,
+      mediaItemId: event.mediaItemId,
+      commentId: event.commentId,
     };
   },
 });

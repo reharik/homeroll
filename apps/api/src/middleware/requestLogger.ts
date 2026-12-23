@@ -24,6 +24,7 @@ export const build__RequestLogger =
     const duration = Date.now() - startTime;
 
     logger.http('Request completed', {
+      requestId: ctx.state.requestId,
       method: ctx.method,
       path: ctx.path,
       status: ctx.status,

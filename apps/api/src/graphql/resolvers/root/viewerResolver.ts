@@ -38,7 +38,6 @@ const viewerResolvers: Pick<Resolvers, 'Query' | 'Viewer'> = {
       const collectionInfo = standardizeCollectionInput<MediaItemSortBy>(input.collectionInfo);
       const mediaItemsResult =
         await ctx.readServices.viewerMediaItemReadService.listMediaItems(collectionInfo);
-
       // be sure and update pageInfo when we have a paged list
       return {
         nodes: mediaItemsResult.nodes,

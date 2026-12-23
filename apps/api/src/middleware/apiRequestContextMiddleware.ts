@@ -22,8 +22,12 @@ export const build__ApiRequestContextMiddleware =
       await next();
       return;
     }
+
     const logContext: LogContext = { requestId: ctx.state.requestId, service: 'api' };
-    const { apiRequestContext, dispose } = openApiRequestContextScope({ logContext });
+    const { apiRequestContext, dispose } = openApiRequestContextScope({
+      logContext,
+      requestContext: { correlationId: ctx.state.requestId },
+    });
     ctx.state.scope = apiRequestContext;
     try {
       await next();

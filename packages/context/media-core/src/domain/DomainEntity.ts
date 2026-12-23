@@ -1,4 +1,5 @@
 import { Entity, type EntityId } from '@packages/contracts';
+import { randomUUID } from 'node:crypto';
 import { DomainEvent, DomainEventKind, EventPayload } from '../domainEvents/domainEvent';
 
 export type DomainChildRow = {
@@ -19,13 +20,16 @@ export abstract class DomainEntity<
 
   protected recordEvent<K extends DomainEventKind>(
     kind: K,
-    payload: Omit<EventPayload<K>, 'kind'>,
+    payload: Omit<EventPayload<K>, 'kind' | 'eventId' | 'correlationId'>,
     actorId: EntityId,
   ): void {
-    this._events.push({ ...payload, kind, occurredAt: new Date(), actorId } as Extract<
-      DomainEvent,
-      { kind: K }
-    >);
+    this._events.push({
+      ...payload,
+      kind,
+      eventId: randomUUID(),
+      occurredAt: new Date(),
+      actorId,
+    } as Extract<DomainEvent, { kind: K }>);
   }
 
   pullEvents(): DomainEvent[] {

@@ -114,8 +114,7 @@ export const build__KoaServer = ({
   app.on('error', (err: unknown, ctx?: Context) => {
     const error = err instanceof Error ? err : new Error(String(err));
 
-    const requestId =
-      ctx && 'req' in ctx ? (ctx.req?.headers['x-request-id'] as string | undefined) : undefined;
+    const requestId = ctx?.state?.requestId ?? ctx?.get?.('x-request-id') ?? undefined;
 
     logger.error(
       `Unhandled error${ctx ? ` on ${ctx.method ?? 'unknown'} ${ctx.path ?? ''}` : ''}`,

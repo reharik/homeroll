@@ -37,6 +37,21 @@ export const build__UseScopedContainer = ({
     }
     const op = getOperationType(args.document, args.operationName);
 
+    // Per-request log fields. Nothing in this file reads it after the scope opens. It reaches the
+    // logs like this:
+    //   1. The open*Scope call below registers it into the new child scope as an
+    //      `asValue` under the key `logContext`, because the scope root declares it as a
+    //      late-bound value (`ScopeRoot<..., { logContext }>` in requestContextFactories.ts).
+    //   2. `scopedLogger` (scoped, infrastructure/logger/scopedLogger.ts) is built in that scope as
+    //      `logger.child(logContext)`: one child logger per request, sharing the root
+    //      logger's transports, with these fields bound to it.
+    //   3. Scoped services inject `scopedLogger` and get that child. Singletons inject the root
+    //      `logger` and never see these fields.
+    // The bound fields are NOT in the per-call `meta` that coreLogger's `logMessage` receives.
+    // Winston's child adds them later, in its `write()`. To check them, look at winston's `info`
+    // object (in a format, or in the printed output), not at `meta`.
+    // Mutating this object after the open*Scope call still changes the logs: `asValue` keeps a
+    // reference, and winston's child copies the fields on every write.
     const logContext: LogContext = {
       requestId: ctx.requestId,
       operationName: args.operationName as string,
@@ -51,6 +66,7 @@ export const build__UseScopedContainer = ({
           openAuthenticatedWriteGraphQlContextScope({
             logContext,
             viewerId: ctx.viewer.id,
+            requestContext: { correlationId: ctx.requestId },
           });
         await authenticatedWriteGraphQlContext.start();
         extendContext({

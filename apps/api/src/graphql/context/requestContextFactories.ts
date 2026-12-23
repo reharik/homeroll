@@ -1,6 +1,6 @@
 // ── factories/requestContext.ts ── the scope roots ──────────
 import { EntityId } from '@packages/contracts';
-import { UnitOfWork } from '@packages/media-core';
+import { RequestContext, UnitOfWork } from '@packages/media-core';
 import {
   AgnosticReadServices,
   PublicReadServices,
@@ -43,7 +43,7 @@ export const build__AuthenticatedWriteGraphQLContext = ({
   uow,
 }: AuthedDeps): ScopeRoot<
   AuthenticatedWriteScopeServices,
-  { viewerId: EntityId; logContext: LogContext }
+  { viewerId: EntityId; logContext: LogContext; requestContext: RequestContext }
 > => ({
   readServices: readServices,
   agnosticReadServices: agnosticReadServices,
