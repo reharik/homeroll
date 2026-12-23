@@ -37,6 +37,10 @@ export const build__NotificationAddedToAlbumStrategy = ({
       subjectType: NotificationSubjectType.mediaItem, // subject = the added item
       subjectId: event.mediaItemId,
       kind: NotificationKind.itemAdded,
+      eventId: event.eventId,
+      correlationId: event.correlationId,
+      albumId: event.albumId,
+      mediaItemId: event.mediaItemId,
     };
   },
 });
@@ -63,6 +67,9 @@ export const build__NotificationAlbumSharedStrategy = ({
       // boundary — this is the only place it exists.
       accessGrantId: event.authorizationId,
       kind: NotificationKind.albumShared,
+      eventId: event.eventId,
+      correlationId: event.correlationId,
+      albumId: event.albumId,
     };
   },
 });
@@ -87,6 +94,9 @@ export const build__NotificationGuestAlbumSharedStrategy = ({
       // means "the grant" for every kind that has one. The send path reads the latter.
       accessGrantId: event.authorizationId,
       kind: NotificationKind.guestAlbumShared,
+      eventId: event.eventId,
+      correlationId: event.correlationId,
+      albumId: event.albumId,
     };
   },
 });

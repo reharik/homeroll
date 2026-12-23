@@ -78,20 +78,21 @@ const toError = (e: unknown): Error =>
   e instanceof Error ? e : new Error(typeof e === 'string' ? e : JSON.stringify(e));
 
 const humanReadableFormat = format.printf((info) => {
-  const { timestamp, level, message, err, ...rest } = info as {
+  const { timestamp, level, message, err, requestId, ...rest } = info as {
     timestamp?: string;
     level: string;
     message: string;
     err?: Error;
+    requestId?: string;
     [key: string]: unknown;
   };
 
-  const header = `${timestamp ?? ''} ${level}: ${message}`.trim();
+  const rid = requestId ? ` ${requestId.slice(0, 8)}` : '';
+  const header = `${timestamp ?? ''} ${level}${rid}: ${message}`.trim();
 
   const errorBlock = err instanceof Error ? `\n${err.stack ?? `${err.name}: ${err.message}`}` : '';
 
   const meta = Object.keys(rest).length > 0 ? `\n${JSON.stringify(rest, null, 2)}` : '';
-
   return `${header}${errorBlock}${meta}`;
 });
 
@@ -119,6 +120,17 @@ const jsonErrorFormatter = format((info) => {
 const createJsonFormat = () =>
   format.combine(format.errors({ stack: true }), jsonErrorFormatter(), format.json());
 
+// Fields reach a log line in two layers:
+//   - per-call meta: the `meta` argument of info()/warn()/..., copied into `payload` below.
+//   - bound fields: from `child(fields)` (e.g. `scopedLogger` = `logger.child(logContext)`).
+//     These live only on the winston child. Winston's `child()` is
+//     `Object.create(parent, { write })`, and that `write` runs
+//     `Object.assign({}, boundFields, info)` on every entry. This happens INSIDE `w.log(...)`,
+//     after `logMessage` returns control to winston.
+// So `meta` / `payload` here never contain bound fields: printing them shows only the per-call
+// fields. The two layers first meet on winston's `info` object, which every format and transport
+// receives (humanReadableFormat prints them in its `rest` block). When the same key is in both,
+// the per-call value wins.
 const wrap = (w: WinstonLogger): Logger => {
   const logMessage = (level: Level, message: string, meta?: unknown, err?: Error) => {
     const payload: Record<string, unknown> = {};
@@ -167,6 +179,8 @@ const wrap = (w: WinstonLogger): Logger => {
     logMessage('debug', message, meta);
   };
 
+  // `child` binds `meta` on a winston child (merged at write time, see the comment above `wrap`)
+  // and wraps that child again. The returned Logger's own logMessage still sees only per-call meta.
   return { error, warn, info, http, verbose, debug, child: (meta) => wrap(w.child(meta)) };
 };
 

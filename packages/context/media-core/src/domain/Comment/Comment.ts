@@ -87,6 +87,8 @@ export class Comment extends AggregateRoot<CommentRecord> {
 
   static create(input: CreateCommentInput, actorId: ActorId): Comment {
     const comment = new Comment(actorId, { ...input });
+    const onMediaItem = input.targetType.equals(EntityType.mediaItem);
+
     comment.recordEvent(
       'commentPosted',
       {
@@ -96,6 +98,8 @@ export class Comment extends AggregateRoot<CommentRecord> {
         authorId: input.authorId,
         parentCommentId: input.parentCommentId,
         parentAuthorId: input.parentAuthorId,
+        mediaItemId: onMediaItem ? input.targetId : undefined,
+        albumId: onMediaItem ? undefined : input.targetId,
       },
       actorId,
     );
@@ -180,6 +184,8 @@ export class Comment extends AggregateRoot<CommentRecord> {
           containerId: this.id(),
           containerType: EntityType.comment,
           reactionKind: item.emoji,
+          commentId: this.id(),
+          mediaItemId: this.targetId(),
         },
         actorId,
       );

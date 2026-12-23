@@ -18,6 +18,8 @@ export type EventPayload<K extends DomainEventKind> = Omit<
 >;
 
 export interface DomainEventBase {
+  eventId: EntityId;
+  correlationId: EntityId;
   occurredAt: Date;
   actorId: EntityId;
 }

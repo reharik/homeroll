@@ -17,6 +17,8 @@ export interface CommentPosted extends DomainEventBase {
   authorId: EntityId;
   parentCommentId?: EntityId;
   parentAuthorId?: EntityId;
+  mediaItemId?: EntityId;
+  albumId?: EntityId;
 }
 
 export interface ReactionAdded extends DomainEventBase {
@@ -24,4 +26,6 @@ export interface ReactionAdded extends DomainEventBase {
   containerType: NotificationContainerType;
   containerId: EntityId;
   reactionKind: ReactionEmoji;
+  commentId?: EntityId;
+  mediaItemId: EntityId;
 }

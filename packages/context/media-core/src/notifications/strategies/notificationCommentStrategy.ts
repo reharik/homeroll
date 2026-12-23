@@ -4,7 +4,7 @@ import {
   SystemMediaItemRepository,
   SystemUserRepository,
 } from '../../repositories';
-import { NotificationStrategy } from '../types';
+import { NotificationStrategy, ResolvedNotification } from '../types';
 
 type Deps = {
   systemCommentRepository: SystemCommentRepository;
@@ -22,7 +22,7 @@ export const build__NotificationCommentStrategy = ({
   name: 'NotificationCommentStrategy',
   handles: ['commentPosted'],
   branches: ['inAppWriter', 'asyncWriter'],
-  resolve: async (event) => {
+  resolve: async (event): Promise<ResolvedNotification> => {
     const isReply = !!event.parentCommentId;
 
     const recipientId = isReply
@@ -31,15 +31,27 @@ export const build__NotificationCommentStrategy = ({
 
     // Hydrate for status so the self/active guards apply uniformly in the dispatcher.
     const [recipient] = await systemUserRepository.getUserContacts([recipientId]);
-
-    return {
+    const base = {
       recipients: recipient ? [recipient] : [],
       actorId: event.authorId,
       containerType: event.containerType, // the media item the comment is on
       containerId: event.containerId,
       subjectType: NotificationSubjectType.comment, // subject = the comment (first-class; no more data.commentId)
       subjectId: event.commentId,
-      kind: isReply ? NotificationKind.replyPosted : NotificationKind.commentPosted,
+      eventId: event.eventId,
+      correlationId: event.correlationId,
+      commentId: event.commentId,
     };
+    return event.mediaItemId
+      ? {
+          ...base,
+          kind: isReply ? NotificationKind.replyPosted : NotificationKind.commentPosted,
+          mediaItemId: event.mediaItemId,
+        }
+      : {
+          ...base,
+          kind: isReply ? NotificationKind.replyPosted : NotificationKind.commentPosted,
+          albumId: event.albumId!,
+        };
   },
 });

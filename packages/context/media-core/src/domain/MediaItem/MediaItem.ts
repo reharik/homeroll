@@ -287,6 +287,7 @@ export class MediaItem extends AggregateRoot<MediaItemRecord> {
           containerId: this.id(),
           containerType: EntityType.mediaItem,
           reactionKind: item.emoji,
+          mediaItemId: this.id(),
         },
         actorId,
       );

@@ -11,3 +11,5 @@ export type PageInfo = {
   limit: number;
   offset: number;
 };
+
+export type RequestContext = { correlationId: string };

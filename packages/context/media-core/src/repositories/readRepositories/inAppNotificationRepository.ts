@@ -1,9 +1,9 @@
 import {
-  ActivitySurface,
   EntityId,
   EntityType,
   InAppNotificationType,
   NotificationContainerType,
+  NotificationKind,
   NotificationSubjectType,
 } from '@packages/contracts';
 import { RequestScopeLifeCycle } from '@packages/infrastructure';
@@ -28,7 +28,12 @@ const inAppNotificationFields = [
   'subjectType',
   'subjectId',
   'kind',
-  'surface',
+  'eventId',
+  'correlationId',
+  'mediaItemId',
+  'albumId',
+  'commentId',
+  'reactionKind',
 ];
 
 type MarkSeenWhereInput = {
@@ -64,12 +69,12 @@ export const build__InAppNotificationRepository = ({
       uow
         .db()('inAppNotification')
         .where({ viewerId, seenAt: null })
+        .whereNot('kind', NotificationKind.reactionAdded.value)
         .select<InAppNotification[]>(inAppNotificationFields),
       {
         containerType: NotificationContainerType,
         subjectType: NotificationSubjectType,
         kind: InAppNotificationType,
-        surface: ActivitySurface,
       },
     );
   },

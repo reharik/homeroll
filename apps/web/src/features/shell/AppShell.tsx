@@ -1,6 +1,5 @@
-import { ActivitySurface } from '@packages/contracts';
 import { Menu } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import styled, { css } from 'styled-components';
 import { useInAppNotification } from '../../hooks/useInAppNotification';
@@ -9,7 +8,7 @@ import { HeroIllustration } from '../../ui/HeroIllustration';
 import { UploadMediaIconButton } from '../media/UploadMediaIconButton';
 import { UploadProgressPill } from '../uploadProgressBar/UploadProgressPill';
 import { useUploadProgressPanel } from '../uploadProgressBar/useUploadProgressPanel';
-import { isNavigationParent, Navigation, type NavigationItem } from './Navigation';
+import { Navigation, type NavigationItem } from './Navigation';
 import { Profile } from './Profile';
 
 const MOBILE_SHELL = '(max-width: 768px)';
@@ -46,34 +45,36 @@ export const AppShell = () => {
   // single authoritative fetch of the unseen-activity array. Every other consumer reads
   // cache-first; clears refetch this query, updating all watchers.
   const { anyUnseenMatching } = useInAppNotification('cache-and-network');
-  const anySurface = (surface: ActivitySurface) =>
-    anyUnseenMatching((r) => r.surface.equals(surface));
-  const recentUnseen = anySurface(ActivitySurface.recent);
-  const albumsUnseen = anySurface(ActivitySurface.albums);
-  // SHARED_ITEMS is gone from ActivitySurface along with the shared-items surface it fed.
-  // Shares of loose media land in a shadow album and arrive as sharedAlbums activity, as
-  // do replies on a photo you don't own — so this one dot covers both.
-  const sharedAlbumsUnseen = anySurface(ActivitySurface.sharedAlbums);
+  // const anySurface = (surface: ActivitySurface) =>
+  //   anyUnseenMatching((r) => r.surface.equals(surface));
+  // const recentUnseen = anySurface(ActivitySurface.recent);
+  // const albumsUnseen = anySurface(ActivitySurface.albums);
+  // // SHARED_ITEMS is gone from ActivitySurface along with the shared-items surface it fed.
+  // // Shares of loose media land in a shadow album and arrive as sharedAlbums activity, as
+  // // do replies on a photo you don't own — so this one dot covers both.
+  // const sharedAlbumsUnseen = anySurface(ActivitySurface.sharedAlbums);
 
-  const navLinks = useMemo<NavigationItem[]>(
-    () =>
-      NAV_LINKS.map((item) => {
-        if (isNavigationParent(item)) {
-          return item;
-        }
-        if (item.to === '/shared/albums') {
-          return { ...item, hasUnseen: sharedAlbumsUnseen };
-        }
-        if (item.to === '/albums') {
-          return { ...item, hasUnseen: albumsUnseen };
-        }
-        if (item.to === '/media') {
-          return { ...item, hasUnseen: recentUnseen };
-        }
-        return item;
-      }),
-    [recentUnseen, albumsUnseen, sharedAlbumsUnseen],
-  );
+  // const navLinks = useMemo<NavigationItem[]>(() =>
+  //   NAV_LINKS.map(
+  //     (item) => {
+  //       // if (isNavigationParent(item)) {
+  //       return item;
+  //     },
+  //     //     if (item.to === '/shared/albums') {
+  //     //       return { ...item, hasUnseen: sharedAlbumsUnseen };
+  //     //     }
+  //     //     if (item.to === '/albums') {
+  //     //       return { ...item, hasUnseen: albumsUnseen };
+  //     //     }
+  //     //     if (item.to === '/media') {
+  //     //       return { ...item, hasUnseen: recentUnseen };
+  //     //     }
+  //     //     return item;
+  //     //   }),
+  //     // [recentUnseen, albumsUnseen, sharedAlbumsUnseen],
+  //     [],
+  //   ),
+  // );
 
   useEffect(() => {
     setOpenMenu(null);
@@ -187,7 +188,7 @@ export const AppShell = () => {
                 aria-labelledby="app-shell-nav-trigger"
               >
                 <Navigation
-                  links={navLinks}
+                  links={NAV_LINKS}
                   variant="stacked"
                   onLinkClick={() => {
                     setOpenMenu(null);
@@ -203,7 +204,7 @@ export const AppShell = () => {
                 <HeroIllustration size={65} />
                 <span>Homeroll</span>
               </WordmarkLink>
-              <Navigation links={navLinks} variant="inline" />
+              <Navigation links={NAV_LINKS} variant="inline" />
             </SCAppNavigation>
             <NavActions>
               {/* Search affordance deferred — see Zeta search PR */}

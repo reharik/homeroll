@@ -5,14 +5,15 @@ import { serializeValue } from '@packages/contracts';
 import { RequestScopeLifeCycle } from '@packages/infrastructure';
 import { AggregateRoot, DomainEntity } from '../../domain';
 import { UnitOfWork } from '../../infrastructure';
+import { RequestContext } from '../../types';
 
 export interface Persist extends RequestScopeLifeCycle {
   <T extends AggregateRoot<Record<string, unknown>>>(aggregate: T): Promise<void>;
 }
 
-type PersistDeps = { uow: UnitOfWork };
+type PersistDeps = { uow: UnitOfWork; requestContext: RequestContext };
 
-export const build__Persist = ({ uow }: PersistDeps): Persist => {
+export const build__Persist = ({ uow, requestContext }: PersistDeps): Persist => {
   const persistRoot = async <T extends DomainEntity<Record<string, unknown>>>(
     tableName: string,
     entity: T,
@@ -73,6 +74,9 @@ export const build__Persist = ({ uow }: PersistDeps): Persist => {
 
   return async (aggregate) => {
     await persistRecursion(aggregate);
-    uow.collectEvents(aggregate.flushEvents());
+    const decoratedEvents = aggregate
+      .flushEvents()
+      .map((x) => ({ ...x, correlationId: requestContext.correlationId }));
+    uow.collectEvents(decoratedEvents);
   };
 };
