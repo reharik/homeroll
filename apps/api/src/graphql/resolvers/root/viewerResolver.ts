@@ -1,4 +1,5 @@
 import { AlbumSortBy, MediaItemSortBy, SharedWithMeAlbumSortBy } from '@packages/contracts';
+import { InAppNotification } from '@packages/media-core';
 import { authenticatedReadResolver } from '../../context/contextWrappers';
 import type { Resolvers } from '../../generated/types.generated';
 import { ViewerParent } from '../parentModels';
@@ -93,8 +94,12 @@ const viewerResolvers: Pick<Resolvers, 'Query' | 'Viewer'> = {
         totalCount: albumsRows.totalCount,
       };
     }),
-    inAppNotification: authenticatedReadResolver(async (_parent, args, ctx) => {
-      return ctx.readServices.viewerHasInAppNotificationService.getInAppNotification();
+    inAppNotifications: authenticatedReadResolver(async (_parent, _args, ctx) => {
+      let unseen: Promise<InAppNotification[]> | undefined;
+      return {
+        getUnseen: () =>
+          (unseen ??= ctx.readServices.viewerHasInAppNotificationService.getUnseen()),
+      };
     }),
     permissions: authenticatedReadResolver(async (parent) => {
       return {

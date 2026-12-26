@@ -1,10 +1,4 @@
-import {
-  AsyncNotificationKind,
-  EntityId,
-  NotificationContainerType,
-  NotificationKind,
-  NotificationSubjectType,
-} from '@packages/contracts';
+import { AsyncNotificationKind, EntityId, NotificationKind } from '@packages/contracts';
 import { RequestScopeLifeCycle } from '@packages/infrastructure';
 import { prepareForDatabase } from '@reharik/smart-enum';
 import { DateTime } from 'luxon';
@@ -30,10 +24,6 @@ export type AsyncNotification = {
   channel: 'email' | 'sms';
   kind: AsyncNotificationKind;
   recipientId: EntityId;
-  containerType: NotificationContainerType;
-  containerId: EntityId;
-  subjectType: NotificationSubjectType;
-  subjectId: EntityId;
   dirtySince: DateTime;
   attempts: number;
   actorId: EntityId;

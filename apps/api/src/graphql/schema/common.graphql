@@ -48,11 +48,6 @@ enum EntityType {
   AUTHORIZATION
 }
 
-enum ActivitySurface {
-  RECENT
-  ALBUMS
-  SHARED_ALBUMS
-}
 """
 Cursor-free paging window (offset-based). Used on output types.
 """

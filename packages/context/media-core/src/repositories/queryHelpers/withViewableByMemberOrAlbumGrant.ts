@@ -1,13 +1,15 @@
 import { Knex } from 'knex';
 import { withActiveGrants } from './withLiveAuthorizationFilter';
 
-const activeAlbumGrantExists = (db: Knex, viewerId: string) =>
-  db
-    .select(db.raw('1'))
-    .from('accessGrant as ag2')
-    .whereNotNull('ag2.albumId')
-    .where('ag2.albumId', db.ref('album.id'))
-    .modify(withActiveGrants(db, viewerId, 'ag2'));
+export const activeAlbumGrantExists =
+  (db: Knex, viewerId: string) =>
+  (qb: Knex.QueryBuilder): void => {
+    qb.select(db.raw('1'))
+      .from('accessGrant as ag2')
+      .whereNotNull('ag2.albumId')
+      .where('ag2.albumId', db.ref('album.id'))
+      .modify(withActiveGrants(db, viewerId, 'ag2'));
+  };
 
 export const withViewableByMemberOrAlbumGrant =
   (db: Knex, viewerId: string) =>

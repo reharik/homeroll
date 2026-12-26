@@ -38,10 +38,6 @@ export const build__NotificationReactionStrategy = ({
     return {
       recipients: recipient ? [recipient] : [],
       actorId: event.actorId,
-      containerType: event.containerType,
-      containerId: event.containerId,
-      subjectType: event.containerType, // degenerate: subject == container
-      subjectId: event.containerId,
       kind: NotificationKind.reactionAdded,
       eventId: event.eventId,
       correlationId: event.correlationId,

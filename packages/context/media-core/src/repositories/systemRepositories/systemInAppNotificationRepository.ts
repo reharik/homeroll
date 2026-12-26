@@ -1,9 +1,7 @@
 import {
   EntityId,
   InAppNotificationType,
-  NotificationContainerType,
   NotificationKind,
-  NotificationSubjectType,
   ReactionEmoji,
 } from '@packages/contracts';
 import { RequestScopeLifeCycle } from '@packages/infrastructure';
@@ -18,21 +16,17 @@ export type SystemInAppNotificationRepositoryDeps = {
   uow: UnitOfWork;
 };
 
-export type InAppNotification = {
+type InAppNotification = {
   id: string;
   viewerId: EntityId;
-  containerType: NotificationContainerType;
-  containerId: EntityId;
-  subjectType: NotificationSubjectType;
-  subjectId: EntityId;
   kind: InAppNotificationType;
-  actorId: EntityId;
   eventId: string;
   correlationId: string;
+  reactionKind?: Exclude<ReactionEmoji, typeof ReactionEmoji.comment>;
+  actorId?: EntityId;
   commentId?: EntityId;
   mediaItemId?: EntityId;
   albumId?: EntityId;
-  reactionKind?: ReactionEmoji;
 };
 
 type InAppNotificationInput = Omit<InAppNotification, 'kind'> & { kind: NotificationKind };

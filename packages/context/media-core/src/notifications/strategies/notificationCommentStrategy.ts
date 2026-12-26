@@ -1,4 +1,4 @@
-import { NotificationKind, NotificationSubjectType } from '@packages/contracts';
+import { NotificationKind } from '@packages/contracts';
 import {
   SystemCommentRepository,
   SystemMediaItemRepository,
@@ -34,10 +34,6 @@ export const build__NotificationCommentStrategy = ({
     const base = {
       recipients: recipient ? [recipient] : [],
       actorId: event.authorId,
-      containerType: event.containerType, // the media item the comment is on
-      containerId: event.containerId,
-      subjectType: NotificationSubjectType.comment, // subject = the comment (first-class; no more data.commentId)
-      subjectId: event.commentId,
       eventId: event.eventId,
       correlationId: event.correlationId,
       commentId: event.commentId,

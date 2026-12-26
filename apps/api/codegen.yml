@@ -40,3 +40,4 @@ generates:
         ShareContactType: '@packages/media-core#ShareContactSuggestion'
         Comment: '@packages/media-core#CommentRow'
         # ReactionCount: '@packages/media-core#ReactionCounts'
+        InAppNotifications: ../resolvers/parentModels#InAppNotificationsParent

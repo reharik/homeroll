@@ -16,7 +16,7 @@ type Viewer {
   deleteAlbum(input: DeleteAlbumInput!): DeleteAlbumResponse!
   sharedWithMeAlbums(input: ViewerSharedWithMeAlbumsInput!): SharedWithMeAlbumCollectionPayload!
   shareContacts: [ShareContactType!]!
-  inAppNotification: [InAppNotification!]!
+  inAppNotifications: InAppNotifications!
   permissions: Permissions!
 }
 
@@ -24,14 +24,23 @@ type Permissions {
   videoEnabled: Boolean
 }
 
-type InAppNotification {
+type InAppNotifications {
+  latest(limit: Int = 100): [Notification!]! # the bell: newest first, seen and unseen
+  unseen: [Notification!]! # the dots: everything unseen
+  unseenCount: Int! # the badge
+}
+
+type Notification {
   id: ID!
-  containerType: EntityType!
-  containerId: ID!
-  subjectType: EntityType!
-  subjectId: ID!
   kind: InAppNotificationType!
-  surface: ActivitySurface!
+  createdTime: DateTime!
+  seen: Boolean!
+  correlationId: ID!
+  actor: Person
+  reactionKind: ReactionEmoji
+  comment: CommentSummary
+  mediaItem: MediaItemSummary
+  album: AlbumSummary
 }
 
 type DeleteAlbumResponse {

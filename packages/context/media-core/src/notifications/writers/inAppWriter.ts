@@ -26,10 +26,6 @@ export const build__InAppWriter =
           id: crypto.randomUUID(),
           viewerId: r.id,
           actorId: n.actorId, // NEW — for "who" display + dot placement
-          containerType: n.containerType,
-          containerId: n.containerId,
-          subjectType: n.subjectType,
-          subjectId: n.subjectId,
           kind: n.kind,
           eventId: n.eventId,
           correlationId: n.correlationId,

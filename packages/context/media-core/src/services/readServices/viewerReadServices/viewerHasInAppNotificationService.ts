@@ -1,10 +1,13 @@
 import { EntityId } from '@packages/contracts';
-import { InAppNotification } from '../../../repositories';
-import { InAppNotificationRepository } from '../../../repositories/readRepositories/inAppNotificationRepository';
+import {
+  InAppNotification,
+  InAppNotificationRepository,
+} from '../../../repositories/readRepositories/inAppNotificationRepository';
 import { ReadServiceBase } from '../readServiceBaseType';
 
 export interface ViewerHasInAppNotificationService extends ReadServiceBase {
-  getInAppNotification: () => Promise<InAppNotification[]>;
+  getLatest: (count: number) => Promise<InAppNotification[]>;
+  getUnseen: () => Promise<InAppNotification[]>;
 }
 
 type ViewerHasInAppNotificationServiceDeps = {
@@ -16,7 +19,10 @@ export const build__ViewerHasInAppNotificationService = ({
   viewerId,
   inAppNotificationRepository,
 }: ViewerHasInAppNotificationServiceDeps): ViewerHasInAppNotificationService => ({
-  getInAppNotification: async (): Promise<InAppNotification[]> => {
-    return inAppNotificationRepository.getInAppNotification(viewerId);
+  getLatest: async (limit: number): Promise<InAppNotification[]> => {
+    return inAppNotificationRepository.getLatest(viewerId, limit);
+  },
+  getUnseen: async (): Promise<InAppNotification[]> => {
+    return inAppNotificationRepository.getUnseen(viewerId);
   },
 });

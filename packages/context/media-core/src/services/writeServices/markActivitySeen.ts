@@ -1,26 +1,11 @@
-import {
-  EntityId,
-  EntityType,
-  InAppNotificationType,
-  ok,
-  OperationResult,
-} from '@packages/contracts';
+import { EntityId, ok, OperationResult } from '@packages/contracts';
 import { InAppNotificationRepository } from '../../repositories/readRepositories/inAppNotificationRepository';
 import { WriteServiceBase } from './writeServiceBaseType';
 
-export type ClearBySurfaceCommand = {
-  containerType: EntityType;
-  containerId: EntityId;
-  kind: InAppNotificationType;
-};
-
-export type ClearByIdsCommand = {
-  ids: EntityId[];
-};
-
 export interface MarkActivitySeen extends WriteServiceBase {
-  clearBySurface: (input: ClearBySurfaceCommand) => Promise<OperationResult<{ success: boolean }>>;
-  clearByIds: (input: ClearByIdsCommand) => Promise<OperationResult<{ success: boolean }>>;
+  markMediaItemSeen: (mediaItemId: EntityId) => Promise<OperationResult<{ success: boolean }>>;
+  markAlbumSeen: (albumId: EntityId) => Promise<OperationResult<{ success: boolean }>>;
+  markAllSeen: () => Promise<OperationResult<{ success: boolean }>>;
 }
 
 type MarkActivitySeenDeps = {
@@ -34,17 +19,17 @@ export const build__MarkActivitySeen = ({
 }: MarkActivitySeenDeps): MarkActivitySeen => {
   return {
     // inAppNotificationService
-    clearBySurface: async ({ containerType, containerId, kind }: ClearBySurfaceCommand) => {
-      await inAppNotificationRepository.markSeenWhere({
-        viewerId,
-        containerType: containerType,
-        containerId,
-        kind,
-      });
+    markMediaItemSeen: async (mediaItemId) => {
+      await inAppNotificationRepository.markSeenWhere({ viewerId, mediaItemId });
       return ok({ success: true });
     },
-    clearByIds: async ({ ids }: ClearByIdsCommand) => {
-      await inAppNotificationRepository.markSeenByIds({ viewerId, ids }); // viewerId scoped — never delete another viewer's rows by raw id
+    markAlbumSeen: async (albumId) => {
+      await inAppNotificationRepository.markSeenWhere({ viewerId, albumId });
+      return ok({ success: true });
+    },
+
+    markAllSeen: async () => {
+      await inAppNotificationRepository.markAllSeen(viewerId);
       return ok({ success: true });
     },
   };

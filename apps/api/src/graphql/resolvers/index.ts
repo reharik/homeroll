@@ -15,6 +15,7 @@ import mediaItemResolvers from './media/mediaItemResolver.js';
 
 import authorizationMutationResolvers from './authorization/authorizationMutationResolver.js';
 import commentMutationResolvers from './comments/commentMutationResolver.js';
+import inAppNotificationResolver from './notification/InAppNotificationResolver.js';
 import publicAlbumResolver from './publicAlbum/publicAlbumResolver.js';
 import publicLinkMutationResolvers from './publicLink/publicLinkMutationResolver.js';
 import publicMediaItemResolver from './publicMediaItem/publicMediaItemResolver.js';
@@ -49,4 +50,5 @@ export const resolvers = mergeResolvers([
   viewerMutationResolvers,
   viewerResolvers,
   sharedWithMeResolvers,
+  inAppNotificationResolver,
 ]);
