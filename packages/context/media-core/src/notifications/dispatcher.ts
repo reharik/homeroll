@@ -23,7 +23,7 @@ export const build__NotificationDispatcher = ({
   return {
     name: 'NotificationDispatcher',
     handles: [...byKind.keys()],
-    processor: async (event) => {
+    processor: async (event, batch) => {
       const strategy = byKind.get(event.kind);
       if (!strategy) {
         scopedLogger.warn('[NotificationDispatcher] no strategy for event kind — dropping event', {
@@ -40,7 +40,7 @@ export const build__NotificationDispatcher = ({
         strategy: strategy.name,
       });
 
-      const resolved = await strategy.resolve(event);
+      const resolved = await strategy.resolve(event, batch);
       if (!resolved) {
         return;
       }

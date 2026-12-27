@@ -9,7 +9,9 @@ export const withUsableAlbumFor =
   (db: Knex, viewerId: string) =>
   (j: Knex.JoinClause): void => {
     j.on('album.id', '=', 'n.albumId')
-      .andOnVal('album.isShadowAlbum', '=', false)
+      .andOn((real) => {
+        real.onVal('album.isShadowAlbum', '=', false).orOnNull('n.mediaItemId');
+      })
       .andOn((access) => {
         access
           .onExists((qb) => {

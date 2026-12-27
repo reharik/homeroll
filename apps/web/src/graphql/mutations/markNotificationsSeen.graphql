@@ -1,0 +1,15 @@
+mutation MarkMediaItemNotificationsSeen($mediaItemId: ID!) {
+  markMediaItemNotificationsSeen(mediaItemId: $mediaItemId) {
+    data {
+      success
+    }
+  }
+}
+
+mutation MarkAlbumNotificationsSeen($albumId: ID!) {
+  markAlbumNotificationsSeen(albumId: $albumId) {
+    data {
+      success
+    }
+  }
+}

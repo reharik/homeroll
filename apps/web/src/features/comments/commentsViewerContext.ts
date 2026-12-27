@@ -12,7 +12,7 @@ export type CommentsViewer = {
  * which are unseen. The CONTAINER that renders the comment list provides it, because only
  * the container knows whether it sits on a signed-in or a public page.
  *
- * Rows must not fetch this themselves: `Viewer` / `ViewerInAppNotification` are authenticated
+ * Rows must not fetch this themselves: `Viewer` / `ViewerUnseenNotifications` are authenticated
  * queries, and on an anonymous public page the API rejects them ("Invalid access mode").
  */
 export const CommentsViewerContext = createContext<CommentsViewer | undefined>(undefined);

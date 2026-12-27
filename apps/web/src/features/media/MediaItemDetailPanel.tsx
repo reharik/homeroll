@@ -21,6 +21,8 @@ import type {
 
 export type MediaItemDetailPanelProps = {
   mediaItem: MediaItemDetailVM | undefined;
+  /** Which comments get an unseen dot; see useUnseenCommentsForVisit. */
+  isCommentUnseen: (commentId: string) => boolean;
   onDismissScreen: () => void;
   onSaved: () => Promise<void>;
   /** Notified synchronously when the user enters or leaves detail editing (e.g. to block gallery navigation). */
@@ -36,6 +38,7 @@ export const MediaItemDetailPanel = forwardRef<ViewerDetailPanelHandle, MediaIte
   (
     {
       mediaItem,
+      isCommentUnseen,
       onDismissScreen,
       onSaved,
       onEditingSessionChange,
@@ -161,6 +164,7 @@ export const MediaItemDetailPanel = forwardRef<ViewerDetailPanelHandle, MediaIte
         <CommentsForViewerMediaItemContainer
           mediaItemId={mediaItem.id}
           canComment={canComment}
+          isCommentUnseen={isCommentUnseen}
           layout="rail"
         />
       </CommentsSection>

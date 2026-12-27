@@ -106,7 +106,7 @@ export const createConfigFromEnv = (): Config => {
       : 2000,
     slowSweepIntervalMS: process.env.SLOW_SWEEP_INTERVAL_MS
       ? Number(process.env.SLOW_SWEEP_INTERVAL_MS)
-      : 600, //  1 hour
+      : 600000, //  1 hour
     fastSweepIntervalMS: process.env.FAST_SWEEP_INTERVAL_MS
       ? Number(process.env.FAST_SWEEP_INTERVAL_MS)
       : 60000, // 1 minutes

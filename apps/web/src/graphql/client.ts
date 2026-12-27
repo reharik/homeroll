@@ -87,11 +87,9 @@ export const apolloClient = new ApolloClient({
             ),
             sharedWithMeAlbums: nestedPagePagination(),
 
-            // Viewer-level unseen-activity array — every dot/bold on every screen
-            // derives from this one field client-side. It's fetched (and refetched
-            // after clears) wholesale, so the incoming list always replaces the
-            // cached one rather than merging: `merge: false`.
-            inAppNotification: { merge: false },
+            // Not normalized (no id), so merge its fields: a query for one of them must not
+            // drop the others from the cache.
+            inAppNotifications: { merge: true },
 
             // List queries normalize MediaItem entities into the cache, but the
             // detail field `mediaItem(id:)` has its own per-args result slot.
@@ -110,6 +108,13 @@ export const apolloClient = new ApolloClient({
                 return existing ?? toReference({ __typename: 'MediaItem', id });
               },
             },
+          },
+        },
+        InAppNotifications: {
+          fields: {
+            // Every unseen dot derives from this list. It is always fetched whole, so the
+            // incoming list replaces the cached one.
+            unseen: { merge: false },
           },
         },
         Album: {

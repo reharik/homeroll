@@ -1,4 +1,5 @@
-import { NotificationKind } from '@packages/contracts';
+import { EntityId, NotificationKind } from '@packages/contracts';
+import { DomainEvent, MediaItemAddedToAlbum } from '../../domainEvents';
 import { SystemAuthorizationRepository, SystemUserRepository } from '../../repositories';
 import { NotificationStrategy, ResolvedNotification } from '../types';
 
@@ -6,6 +7,21 @@ type Deps = {
   systemAuthorizationRepository: SystemAuthorizationRepository;
   systemUserRepository: SystemUserRepository;
 };
+
+// Who was given this album by the same request that added the item.
+const usersSharedWithInSameRequest = (
+  event: MediaItemAddedToAlbum,
+  batch: readonly DomainEvent[],
+): Set<EntityId> =>
+  new Set(
+    batch.flatMap((x) =>
+      x.kind === 'albumSharedWithUser' &&
+      x.correlationId === event.correlationId &&
+      x.albumId === event.albumId
+        ? [x.userId]
+        : [],
+    ),
+  );
 
 // Was resolveActivity + inAppNotificationHandler + asyncNotificationHandler.
 // The 3-event switch stays isolated INSIDE this one strategy — genuinely three
@@ -17,12 +33,16 @@ export const build__NotificationAddedToAlbumStrategy = ({
   name: 'NotificationAddedToAlbumStrategy',
   handles: ['mediaItemAddedToAlbum'],
   branches: ['inAppWriter', 'asyncWriter'],
-  resolve: async (event): Promise<ResolvedNotification> => {
+  resolve: async (event, batch): Promise<ResolvedNotification> => {
     const { userAuthorizations } = await systemAuthorizationRepository.getAuthorizationsByAlbumId([
       event.albumId,
     ]);
+    // Grants are read after the commit, so one made by this same request is already here.
+    // albumShared tells that user about the album and what is in it; itemAdded would be a
+    // second notification for one action.
+    const toldByShare = usersSharedWithInSameRequest(event, batch);
     const recipients = await systemUserRepository.getUserContacts(
-      userAuthorizations.map((a) => a.grantedToUser),
+      userAuthorizations.map((a) => a.grantedToUser).filter((id) => !toldByShare.has(id)),
     );
     return {
       recipients,

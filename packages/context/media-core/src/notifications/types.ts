@@ -46,5 +46,9 @@ export interface NotificationStrategy<
   name: string; // log identity — which strategy won the dispatcher's kind lookup
   handles: K[];
   branches: NotificationBranch[];
-  resolve: (event: Extract<DomainEvent, { kind: K }>) => Promise<ResolvedNotification | undefined>;
+  // `batch` is everything published with `event`, for kinds that another event can make redundant.
+  resolve: (
+    event: Extract<DomainEvent, { kind: K }>,
+    batch: readonly DomainEvent[],
+  ) => Promise<ResolvedNotification | undefined>;
 }
