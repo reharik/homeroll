@@ -6,10 +6,8 @@ const inAppNotificationResolver: Pick<Resolvers, 'InAppNotifications'> = {
     latest: authenticatedReadResolver(async (_parent, args, ctx) =>
       ctx.readServices.viewerHasInAppNotificationService.getLatest(args.limit),
     ),
-    unseen: authenticatedReadResolver(async (_parent, _args, ctx) => _parent.getUnseen()),
-    unseenCount: authenticatedReadResolver(
-      async (_parent, _args, ctx) => (await _parent.getUnseen()).length,
-    ),
+    unseen: authenticatedReadResolver(async (_parent) => _parent.getUnseen()),
+    unseenCount: authenticatedReadResolver(async (_parent) => (await _parent.getUnseen()).length),
   },
 };
 
