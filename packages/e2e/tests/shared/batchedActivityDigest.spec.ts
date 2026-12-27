@@ -66,9 +66,9 @@ const digestPresent = async (
  *     *before* the comment, its row is always claimed in the same sweep as that
  *     comment, so A's single digest carries both "New comments" and "New reactions".
  *
- * Timing note: the worker gates this on DEBOUNCE_EMAIL_WINDOW_SECONDS (rows are only
- * claimed once older than the window) and the slow-sweep interval — both 5s in the
- * docker dev/CI stack. The generous poll timeout absorbs that plus a batch or two.
+ * Timing note: the worker gates this on DIGEST_QUIET_SECONDS (a recipient's rows are only
+ * claimed once their newest row is older than that) and the slow-sweep interval — both 5s
+ * in the docker dev/CI stack. The generous poll timeout absorbs that plus a batch or two.
  */
 test.describe('Batched activity digest', () => {
   test('delivers item-add, comment, and reaction activity as batched digests', async ({

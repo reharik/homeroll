@@ -1,5 +1,5 @@
 import { AsyncNotificationKind, EmailKind } from '@packages/contracts';
-import { indexBy, Logger } from '@packages/infrastructure';
+import { dedupeIds, indexBy, Logger } from '@packages/infrastructure';
 import {
   AsyncNotification,
   SystemAlbumRepository,
@@ -7,6 +7,7 @@ import {
   UserContact,
 } from '@packages/worker-core';
 import { Config } from '../../../../config';
+import { splitByRequiredIds } from '../../splitByRequiredIds';
 import { FastSweepNotificationStrategy, PayloadResult } from './types';
 
 type AlbumSharedWithNonUserStrategyDeps = {
@@ -27,24 +28,30 @@ export const build__AlbumSharedWithNonUserStrategy = ({
     rows: AsyncNotification[],
     userMap: Map<string, UserContact>,
   ): Promise<PayloadResult<'guestAlbumShared'>[]> => {
-    const albumIds = [...new Set(rows.map((x) => x.containerId))];
+    const { complete, incomplete } = splitByRequiredIds(rows, ['accessGrantId', 'albumId'], logger);
+    const albumIds = dedupeIds(complete.map((x) => x.albumId));
     const albums = await systemAlbumRepository.getAlbumTitlesById(albumIds);
     const albumMap = indexBy(albums);
-    const results: PayloadResult<'guestAlbumShared'>[] = [];
-    for (const row of rows) {
+    const results: PayloadResult<'guestAlbumShared'>[] = incomplete.map((x) => ({
+      ...x,
+      kind: 'skipped',
+    }));
+    for (const row of complete) {
       const recipientEmail = userMap.get(row.recipientId)?.email;
       const pendingUserAuthorization =
-        await systemAuthorizationRepository.getPendingUserAuthorizationById(row.subjectId);
+        await systemAuthorizationRepository.getPendingUserAuthorizationById(row.accessGrantId);
+      // Revoked, expired, deleted, or the guest has already signed up (and so has access).
       if (!pendingUserAuthorization) {
-        logger.warn('skipping notification: authorization no longer exists', {
+        logger.warn('skipping notification: no live pending authorization', {
           notificationId: row.id,
-          subjectId: row.subjectId,
+          eventId: row.eventId,
+          accessGrantId: row.accessGrantId,
           kind: row.kind.value,
         });
         results.push({
           row,
           kind: 'skipped',
-          reason: `authorization no longer exists, notificationId: ${row.id}, subjectId: ${row.subjectId}, kind: ${row.kind.value}`,
+          reason: `no live pending authorization, notificationId: ${row.id}, accessGrantId: ${row.accessGrantId}, kind: ${row.kind.value}`,
         });
         continue;
       }
@@ -57,27 +64,12 @@ export const build__AlbumSharedWithNonUserStrategy = ({
         results.push({ row, kind: 'skipped', reason: 'authorization has no link_token' });
         continue;
       }
-      // Pre-migration rows have no accessGrantId; for this kind subjectId IS the grant,
-      // so they stay attributable without a backfill. Logged because the fallback would
-      // otherwise mask an upstream stamping bug forever — the queue turns over in
-      // minutes, so this should stop firing once the pre-migration backlog drains. If
-      // it is still firing, something on the enqueue side is not populating the column.
-      if (!row.accessGrantId) {
-        logger.debug(
-          '[albumSharedWithNonUser] row has no accessGrantId — deriving from subjectId',
-          {
-            notificationId: row.id,
-            subjectId: row.subjectId,
-            derivedAccessGrantId: pendingUserAuthorization.id,
-          },
-        );
-      }
-      const actor = userMap.get(row.actorId);
-      const album = albumMap.get(row.containerId);
+      const actor = row.actorId ? userMap.get(row.actorId) : undefined;
+      const album = albumMap.get(row.albumId);
       // An empty share is an upstream bug, not an email — don't send, just record it.
       // Album-missing and album-empty are distinct failures; keep them distinguishable.
       if (!album) {
-        results.push({ row, kind: 'skipped', reason: 'album row not found for container_id' });
+        results.push({ row, kind: 'skipped', reason: 'album row not found for album_id' });
         continue;
       }
       if ((album.itemCount ?? 0) === 0) {
@@ -89,7 +81,7 @@ export const build__AlbumSharedWithNonUserStrategy = ({
         kind: 'ready',
         emailKind: EmailKind.guestAlbumShared,
         recipientEmail,
-        accessGrantId: row.accessGrantId ?? pendingUserAuthorization.id, // see the debug log above
+        accessGrantId: row.accessGrantId,
         payload: {
           to: recipientEmail,
           template: 'guestAlbumShared',
@@ -99,13 +91,12 @@ export const build__AlbumSharedWithNonUserStrategy = ({
             resourceName: album?.title ?? '',
             inviteUrl: `${config.clientUrl}/shared/${token}`,
             // Carry the banked email (prefills the field, still editable) and a returnTo
-            // pointing at the album's authenticated detail route (row.containerId is the
-            // albumId) so a guest lands back on it after signup. Both are percent-encoded;
-            // the FE validates returnTo (safeReturnTo) and gates album visibility before
-            // navigating.
+            // pointing at the album's authenticated detail route so a guest lands back on
+            // it after signup. Both are percent-encoded; the FE validates returnTo
+            // (safeReturnTo) and gates album visibility before navigating.
             signupUrl: `${config.clientUrl}/signup?email=${encodeURIComponent(
               recipientEmail,
-            )}&returnTo=${encodeURIComponent(`/albums/${row.containerId}`)}`,
+            )}&returnTo=${encodeURIComponent(`/albums/${row.albumId}`)}`,
             inviterEmail: actor?.email ?? '',
             itemCount: album?.itemCount ?? 0,
           },

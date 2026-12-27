@@ -30,8 +30,11 @@ export const build__SendNotificationForPayload =
         rowId: result.row.id,
         kind: result.row.kind.value,
         recipientId: result.row.recipientId,
-        containerId: result.row.containerId,
-        subjectId: result.row.subjectId,
+        eventId: result.row.eventId,
+        correlationId: result.row.correlationId,
+        mediaItemId: result.row.mediaItemId,
+        albumId: result.row.albumId,
+        commentId: result.row.commentId,
       });
       outcome = { row: result.row, result: 'skipped', reason: result.reason };
       return { success: false as const, messageId: undefined, outcome };

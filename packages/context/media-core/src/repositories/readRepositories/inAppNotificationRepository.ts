@@ -1,4 +1,10 @@
-import { EntityId, InAppNotificationType, MediaKind, ReactionEmoji } from '@packages/contracts';
+import {
+  EntityId,
+  InAppNotificationType,
+  MediaKind,
+  notEmpty,
+  ReactionEmoji,
+} from '@packages/contracts';
 import { RequestScopeLifeCycle } from '@packages/infrastructure';
 import { withEnumRevival } from '@reharik/smart-enum-knex';
 import { UnitOfWork } from '../../infrastructure';
@@ -150,6 +156,12 @@ export const build__InAppNotificationRepository = ({
 
   const markSeenWhere = async (input: MarkSeenWhereInput): Promise<void> => {
     const { viewerId, ...filter } = input;
+    const ids = Object.values(filter).filter(notEmpty);
+    if (!viewerId || ids.length !== 1) {
+      throw new Error(
+        `markSeenWhere needs a viewerId and exactly one of 'albumId', 'mediaItemId'; got ${JSON.stringify(input)}`,
+      );
+    }
     await uow
       .db()('inAppNotification')
       .where({ viewerId, ...filter })

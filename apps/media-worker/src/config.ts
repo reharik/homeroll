@@ -36,7 +36,8 @@ export type Config = {
   mediaWorkerPollIntervalMs: number;
   slowSweepIntervalMS: number;
   fastSweepIntervalMS: number;
-  debounceEmailWindowSeconds: number;
+  digestQuietSeconds: number;
+  digestMaxWaitSeconds: number;
   clientUrl: string;
   isProduction: boolean;
   isDevelopment: boolean;
@@ -105,13 +106,16 @@ export const createConfigFromEnv = (): Config => {
       : 2000,
     slowSweepIntervalMS: process.env.SLOW_SWEEP_INTERVAL_MS
       ? Number(process.env.SLOW_SWEEP_INTERVAL_MS)
-      : 3600000, //  1 hour
+      : 600, //  1 hour
     fastSweepIntervalMS: process.env.FAST_SWEEP_INTERVAL_MS
       ? Number(process.env.FAST_SWEEP_INTERVAL_MS)
       : 60000, // 1 minutes
-    debounceEmailWindowSeconds: process.env.DEBOUNCE_EMAIL_WINDOW_SECONDS
-      ? Number(process.env.DEBOUNCE_EMAIL_WINDOW_SECONDS)
-      : 3600,
+    digestQuietSeconds: process.env.DIGEST_QUIET_SECONDS
+      ? Number(process.env.DIGEST_QUIET_SECONDS)
+      : 1800,
+    digestMaxWaitSeconds: process.env.DIGEST_MAX_WAIT_SECONDS
+      ? Number(process.env.DIGEST_MAX_WAIT_SECONDS)
+      : 7200,
     sesEventQueueUrl: process.env.SES_EVENT_QUEUE_URL || '',
     sesEventQueueMaxNumberOfMessages: process.env.SES_EVENT_QUEUE_MAX_NUMBER_OF_MESSAGES
       ? Number(process.env.SES_EVENT_QUEUE_MAX_NUMBER_OF_MESSAGES)

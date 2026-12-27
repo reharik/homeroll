@@ -5,7 +5,7 @@ import { HandleNotificationOutcomes } from '../handleNotificationOutcomes';
 import { RowOutcome, summarizeOutcomes } from '../outcomeCleanup';
 import { BuildFastSweepPayloads } from './buildFastSweepPayloads';
 import { PersistNotificationDelivery } from './persistNotificationDelivery';
-import { SendNotificationForPayload } from './sendNotificationForPayload';
+import { FastSweepSendResult, SendNotificationForPayload } from './sendNotificationForPayload';
 
 export type FastSweepNotification = () => Promise<'idle' | 'processed'>;
 
@@ -29,13 +29,28 @@ export const build__FastSweepNotification =
     sendNotificationForPayload,
   }: FastSweepNotificationDeps): FastSweepNotification =>
   async (): Promise<WorkerTaskOutcome> => {
-    const results = await uow.inTransaction(buildFastSweepPayloads);
+    const { results, failedOutcomes } = await buildFastSweepPayloads();
 
-    const outcomes: RowOutcome[] = [];
+    const outcomes: RowOutcome[] = [...failedOutcomes];
     // Trx per email: one failed save loses one row's telemetry rather than
     // rolling back the batch and resending everything. Revisit if trx count hurts.
     for (const r of results) {
-      const sendResult = await sendNotificationForPayload(r);
+      let sendResult: FastSweepSendResult;
+      try {
+        sendResult = await sendNotificationForPayload(r);
+      } catch (e) {
+        // The subject line is built inside notify(), so a bad payload can still throw here.
+        logger.error('[fastSweepNotification] send threw, treating as a failed send', e, {
+          rowId: r.row.id,
+          eventId: r.row.eventId,
+          correlationId: r.row.correlationId,
+          kind: r.row.kind.value,
+          recipientId: r.row.recipientId,
+          attempts: r.row.attempts,
+        });
+        outcomes.push({ row: r.row, result: 'failed' });
+        continue;
+      }
       if (sendResult.success) {
         try {
           await uow.inTransaction(() => persistNotificationDelivery(r, sendResult.messageId));

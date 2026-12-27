@@ -34,6 +34,11 @@ export const build__AsyncWriter =
           actorId: n.actorId,
           accessGrantId: n.accessGrantId, // undefined for the activity kinds
           attempts: 0,
+          eventId: n.eventId,
+          correlationId: n.correlationId,
+          albumId: 'albumId' in n ? n.albumId : undefined,
+          mediaItemId: 'mediaItemId' in n ? n.mediaItemId : undefined,
+          commentId: 'commentId' in n ? n.commentId : undefined,
         }),
       ),
     );

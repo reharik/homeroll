@@ -248,11 +248,12 @@ describe('revoked authorizations and re-sharing (integration)', () => {
       body: undefined,
       ip: '127.0.0.1',
       app: { env: 'test' },
-      state: {},
+      state: { requestId: '123' },
       cookies: { set: () => undefined },
     } as unknown as Context;
     const { apiRequestContext, dispose } = container.resolve('openApiRequestContextScope')({
       logContext: createTestLogContext(),
+      requestContext: { correlationId: acceptCtx.state.requestId },
     });
     try {
       await apiRequestContext.authController.setPassword(acceptCtx);
@@ -291,20 +292,14 @@ describe('revoked authorizations and re-sharing (integration)', () => {
       // …and the replacement is a brand-new live grant, not an un-revoke.
       expect(fresh.revokedAt).toBeUndefined();
 
-      // The share email is queued by the post-commit bus, and the re-share COLLIDES with
-      // the row queued for the now-revoked grant: the dedup key is
-      // (channel, kind, recipient, container) and not one of those changed. So this pins
-      // both halves of the attribution — that the member strategy stamps
-      // albumSharedWithUser.authorizationId at all, and that the upsert MERGES it rather
-      // than leaving the dead grant's id behind for the roster to join on.
-      const queued = await database('asyncNotification').where({
-        kind: 'ALBUM_SHARED',
-        recipientId: TEST_VIEWER_A_ID,
-        containerId: albumId,
-      });
-      expect(queued).toHaveLength(1);
-      expect(queued[0].accessGrantId).toBe(fresh.id);
-      expect(queued[0].accessGrantId).not.toBe(first.id);
+      // The share email is queued by the post-commit bus, one row per share event. So this
+      // pins the attribution both ways: the member strategy stamps
+      // albumSharedWithUser.authorizationId at all, and the re-share's row carries the
+      // FRESH grant rather than the dead one, for the roster to join on.
+      const queued = await database('asyncNotification')
+        .where({ kind: 'ALBUM_SHARED', recipientId: TEST_VIEWER_A_ID, albumId })
+        .orderBy('createdAt');
+      expect(queued.map((x) => x.accessGrantId)).toEqual([first.id, fresh.id]);
     });
   });
 
@@ -422,26 +417,25 @@ describe('revoked authorizations and re-sharing (integration)', () => {
 
       // The first share queued the invite email (post-commit event → dispatcher →
       // asyncWriter). Simulate the sweep having sent it: rows are deleted on send.
-      const firstQueued = await database('asyncNotification').where({ subjectId: invite.id });
+      const firstQueued = await database('asyncNotification').where({ recipientId: guestId });
       expect(firstQueued).toHaveLength(1);
       expect(firstQueued[0].kind).toBe('GUEST_ALBUM_SHARED');
       expect(firstQueued[0].recipientId).toBe(guestId);
       // Pins the guest half of the grant attribution end to end: event → strategy →
-      // asyncWriter → column. Asserted on the real column, not on subjectId, so it would
-      // still fail if the strategy stopped stamping it (the send path's fallback masks
-      // that, deliberately, but only at send time).
+      // asyncWriter → column. The send path cannot work without it. The row is looked up
+      // by recipient, so this fails if the strategy stops stamping the grant.
       expect(firstQueued[0].accessGrantId).toBe(invite.id);
-      await database('asyncNotification').where({ subjectId: invite.id }).delete();
+      await database('asyncNotification').where({ recipientId: guestId }).delete();
 
       // Re-share: same album, same still-pending user. Before the fix the aggregate hit
       // the existing-authorization branch and recorded nothing, so this row never appeared
       // and the re-invite silently sent no email.
       await shareAlbum(albumId, [guestEmail]);
 
-      const requeued = await database('asyncNotification').where({ subjectId: invite.id });
+      const requeued = await database('asyncNotification').where({ recipientId: guestId });
       expect(requeued).toHaveLength(1);
       expect(requeued[0].kind).toBe('GUEST_ALBUM_SHARED');
-      expect(requeued[0].recipientId).toBe(guestId);
+      expect(requeued[0].accessGrantId).toBe(invite.id);
 
       // And no duplicate authorization was minted — the re-invite reuses the live one.
       const grants = await grantRowsFor(albumId, guestId);

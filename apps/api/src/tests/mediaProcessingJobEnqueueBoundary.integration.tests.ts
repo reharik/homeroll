@@ -102,6 +102,7 @@ describe('media processing job enqueue boundary (integration)', () => {
     )({
       logContext: createTestLogContext({ accessMode: 'authWrite', viewerId: TEST_VIEWER_1_ID }),
       viewerId: TEST_VIEWER_1_ID,
+      requestContext: { correlationId: '123' },
     });
     let open = true;
     const finish = async (act: 'commit' | 'rollback'): Promise<void> => {

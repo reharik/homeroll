@@ -1,8 +1,9 @@
 /**
- * GUARD: the guest-invite send sweep skips a queued row whose authorization no longer
- * exists instead of throwing. Before the strategy fix this was a TypeError that aborted
+ * GUARD: the guest-invite send sweep skips a queued row whose authorization is no longer
+ * live instead of throwing. Before the strategy fix this was a TypeError that aborted
  * the whole pass, taking every other queued notification down with it. Observable
  * outcomes: the pass completes, the healthy row still sends, both rows are cleaned up.
+ * Also covers the general rule: one row's throw is that row's failed send, nothing more.
  *
  * Moved here from apps/api's revokeAndReshare suite (scenario D) — the sweep is worker
  * code. The arrange is by direct insert (guest users, album + item, PENDING access_grant
@@ -12,7 +13,7 @@
  * behavior once the rows exist.
  */
 import { jest } from '@jest/globals';
-import { AsyncNotificationKind, EntityType, ok, Operation } from '@packages/contracts';
+import { AsyncNotificationKind, ok, Operation } from '@packages/contracts';
 import type { NotificationService } from '@packages/notifications';
 import type { AwilixContainer } from 'awilix';
 import type { Knex } from 'knex';
@@ -30,8 +31,6 @@ import { build__SendNotificationForPayload } from '../tasks/schedule/individualN
 import { ensureTestViewerUsers } from './ensureTestViewerUsers';
 import { resetIntegrationTestDb } from './resetDb';
 import { TEST_VIEWER_1_ID } from './testViewerIds';
-
-const minutesAgo = (minutes: number): Date => new Date(Date.now() - minutes * 60_000);
 
 describe('fast sweep — orphaned authorization (integration)', () => {
   let container: AwilixContainer<AppCradle>;
@@ -54,14 +53,18 @@ describe('fast sweep — orphaned authorization (integration)', () => {
     await database.destroy();
   });
 
-  const createFakeLogger = () => ({
-    error: jest.fn(),
-    warn: jest.fn(),
-    info: jest.fn(),
-    http: jest.fn(),
-    verbose: jest.fn(),
-    debug: jest.fn(),
-  });
+  const createFakeLogger = () => {
+    const logger = {
+      error: jest.fn(),
+      warn: jest.fn(),
+      info: jest.fn(),
+      http: jest.fn(),
+      verbose: jest.fn(),
+      debug: jest.fn(),
+      child: () => logger,
+    };
+    return logger;
+  };
 
   // ---- direct-insert arrange helpers (mirror what the api's share mutation persists) ----
 
@@ -136,57 +139,52 @@ describe('fast sweep — orphaned authorization (integration)', () => {
     return { id, linkToken };
   };
 
-  /**
-   * The queued row the dispatcher's asyncWriter would have written for the invite.
-   * dirtySince is backdated so the claim predicate (`dirtySince < now() - window`)
-   * matches even for a non-zero debounce window.
-   */
+  /** A plain USER grant: no link token, so it can never be mailed as an invite. */
+  const insertUserGrant = async (albumId: string, userId: string): Promise<string> => {
+    const id = randomUUID();
+    await database('accessGrant').insert({
+      id,
+      albumId,
+      grantedToUser: userId,
+      grantedBy: TEST_VIEWER_1_ID,
+      operations: [Operation.download.value],
+      kind: 'USER',
+      origin: 'OWNER',
+      createdBy: TEST_VIEWER_1_ID,
+      updatedBy: TEST_VIEWER_1_ID,
+    });
+    return id;
+  };
+
+  /** The queued row the dispatcher's asyncWriter would have written for the invite. */
   const insertQueuedInviteNotification = async (
     albumId: string,
     guestId: string,
-    authorizationId: string,
-  ): Promise<void> => {
+    accessGrantId: string,
+  ): Promise<string> => {
+    const id = randomUUID();
     await database('asyncNotification').insert({
-      id: randomUUID(),
+      id,
       channel: 'email',
       kind: AsyncNotificationKind.guestAlbumShared.value,
       recipientId: guestId,
       actorId: TEST_VIEWER_1_ID,
-      containerType: EntityType.album.value,
-      containerId: albumId,
-      subjectType: EntityType.authorization.value,
-      subjectId: authorizationId,
-      dirtySince: minutesAgo(5),
+      eventId: randomUUID(),
+      correlationId: randomUUID(),
+      albumId,
+      accessGrantId,
       attempts: 0,
     });
+    return id;
   };
 
-  it('skips + cleans the orphaned row and still sends the healthy one in the same claim', async () => {
-    const guest1 = `guest1-${randomUUID()}@example.test`;
-    const guest2 = `guest2-${randomUUID()}@example.test`;
+  const queuedRow = async (id: string) =>
+    database('asyncNotification').where({ id }).first<{ attempts: number } | undefined>();
 
-    const albumId = await insertAlbumWithOneItem('sweep-survives-orphan');
-    const guest1Id = await insertGuestUser(guest1);
-    const guest2Id = await insertGuestUser(guest2);
-    const invite1 = await insertPendingInvite(albumId, guest1Id);
-    const invite2 = await insertPendingInvite(albumId, guest2Id);
-    await insertQueuedInviteNotification(albumId, guest1Id, invite1.id);
-    await insertQueuedInviteNotification(albumId, guest2Id, invite2.id);
-    expect(
-      await database('asyncNotification').whereIn('subjectId', [invite1.id, invite2.id]),
-    ).toHaveLength(2);
-
-    // Orphan guest2's queued row: its authorization vanishes (out-of-band delete —
-    // the row-gone case the strategy must survive; a cascade from an album delete
-    // produces the same state).
-    await database('accessGrant').where({ id: invite2.id }).delete();
-
+  const buildSweep = () => {
     const notify = jest.fn<NotificationService['notify']>(async () => ok('sent-id'));
     const logger = createFakeLogger();
-    const workerConfig = {
-      clientUrl: 'http://sweep.test',
-      debounceEmailWindowSeconds: 0,
-    } as WorkerConfig;
+    const workerConfig = { clientUrl: 'http://sweep.test' } as WorkerConfig;
     // The sweep is an orchestrator over four injected units now. Only
     // `sendNotificationForPayload` needs hand-building — it is what owns the
     // NotificationService, and a fake `notify` is the whole point of this suite;
@@ -203,6 +201,7 @@ describe('fast sweep — orphaned authorization (integration)', () => {
       systemAsyncNotificationRepository,
       buildFastSweepPayloads: build__BuildFastSweepPayloads({
         logger,
+        uow,
         systemAsyncNotificationRepository,
         systemUserRepository: container.resolve('systemUserRepository'),
         config: workerConfig,
@@ -229,11 +228,54 @@ describe('fast sweep — orphaned authorization (integration)', () => {
         systemAsyncNotificationRepository,
       }),
     });
+    return { sweep, notify, logger };
+  };
 
-    // Before the strategy fix this pass threw (TypeError on the missing row) and
-    // NOTHING in the claim was sent or cleaned up.
-    const outcome = await sweep();
-    expect(outcome).toBe('processed');
+  /** Two guests invited to one album, each with a queued invite. */
+  const arrangeTwoInvites = async (title: string) => {
+    const guest1 = `guest1-${randomUUID()}@example.test`;
+    const guest2 = `guest2-${randomUUID()}@example.test`;
+    const albumId = await insertAlbumWithOneItem(title);
+    const guest1Id = await insertGuestUser(guest1);
+    const guest2Id = await insertGuestUser(guest2);
+    const invite1 = await insertPendingInvite(albumId, guest1Id);
+    const invite2 = await insertPendingInvite(albumId, guest2Id);
+    // The unhealthy row (guest2) is queued FIRST, so the healthy one is built after it.
+    const row2 = await insertQueuedInviteNotification(albumId, guest2Id, invite2.id);
+    const row1 = await insertQueuedInviteNotification(albumId, guest1Id, invite1.id);
+    return { guest1, invite1, invite2, row1, row2 };
+  };
+
+  /**
+   * A guest-invite row pointing at a USER grant: the lookup throws "expected PENDING",
+   * a real throw from the real code path. Queued before the healthy row.
+   */
+  const arrangeThrowingRow = async () => {
+    const guest1 = `guest1-${randomUUID()}@example.test`;
+    const albumId = await insertAlbumWithOneItem('sweep-survives-throw');
+    const guest1Id = await insertGuestUser(guest1);
+    const badGuestId = await insertGuestUser(`guest2-${randomUUID()}@example.test`);
+    const invite1 = await insertPendingInvite(albumId, guest1Id);
+    const userGrantId = await insertUserGrant(albumId, badGuestId);
+    const badRow = await insertQueuedInviteNotification(albumId, badGuestId, userGrantId);
+    const row1 = await insertQueuedInviteNotification(albumId, guest1Id, invite1.id);
+    const { eventId } = await database('asyncNotification')
+      .where({ id: badRow })
+      .first<{ eventId: string }>('eventId');
+    return { guest1, row1, badRow, eventId };
+  };
+
+  it('skips + cleans the orphaned row and still sends the healthy one in the same claim', async () => {
+    const { guest1, invite1, invite2, row1, row2 } =
+      await arrangeTwoInvites('sweep-survives-orphan');
+
+    // Orphan guest2's queued row: its invite is revoked, so the lookup finds nothing.
+    // (The grant row cannot simply be deleted: async_notification.access_grant_id is a
+    // non-cascading FK.)
+    await database('accessGrant').where({ id: invite2.id }).update({ revokedAt: new Date() });
+
+    const { sweep, notify } = buildSweep();
+    expect(await sweep()).toBe('processed');
 
     // The healthy row sent — with guest1's live invite link.
     expect(notify).toHaveBeenCalledTimes(1);
@@ -244,8 +286,56 @@ describe('fast sweep — orphaned authorization (integration)', () => {
     expect(data.inviteUrl).toBe(`http://sweep.test/shared/${invite1.linkToken}`);
 
     // Both rows are gone from the queue: sent → deleted, skipped → deleted.
-    expect(
-      await database('asyncNotification').whereIn('subjectId', [invite1.id, invite2.id]),
-    ).toHaveLength(0);
+    expect(await queuedRow(row1)).toBeUndefined();
+    expect(await queuedRow(row2)).toBeUndefined();
+  });
+
+  it('skips + cleans the row of a guest who signed up before the invite was sent', async () => {
+    const { guest1, invite2, row1, row2 } = await arrangeTwoInvites('sweep-survives-conversion');
+
+    // What activatePendingUserAuthorization persists: the invite's row becomes the
+    // converted PUBLIC link, keeping its id and token.
+    await database('accessGrant')
+      .where({ id: invite2.id })
+      .update({ kind: 'PUBLIC', origin: 'CONVERTED', grantedToUser: null });
+
+    const { sweep, notify, logger } = buildSweep();
+    expect(await sweep()).toBe('processed');
+
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0][0].to).toBe(guest1);
+    expect(await queuedRow(row1)).toBeUndefined();
+    expect(await queuedRow(row2)).toBeUndefined();
+    // Expected state, not a failure.
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it('counts a row whose build throws as a failed send and still sends the healthy one', async () => {
+    const { guest1, row1, eventId, badRow } = await arrangeThrowingRow();
+
+    const { sweep, notify, logger } = buildSweep();
+    expect(await sweep()).toBe('processed');
+
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0][0].to).toBe(guest1);
+    expect(await queuedRow(row1)).toBeUndefined();
+    expect((await queuedRow(badRow))?.attempts).toBe(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('payload build threw'),
+      expect.objectContaining({ message: expect.stringContaining('expected PENDING') }),
+      expect.objectContaining({ eventId }),
+    );
+  });
+
+  it('retries a row that keeps throwing up to the attempt limit, then deletes it', async () => {
+    const { badRow } = await arrangeThrowingRow();
+    const { sweep } = buildSweep();
+
+    for (const attempts of [1, 2, 3, 4]) {
+      await sweep();
+      expect((await queuedRow(badRow))?.attempts).toBe(attempts);
+    }
+    await sweep();
+    expect(await queuedRow(badRow)).toBeUndefined();
   });
 });

@@ -50,8 +50,8 @@ export const build__NotificationAlbumSharedStrategy = ({
     return {
       recipients,
       actorId: event.actorId,
-      // subjectId is the album here, so the grant would otherwise be lost at the queue
-      // boundary — this is the only place it exists.
+      // The grant would otherwise be lost at the queue boundary: this is the only place
+      // it exists.
       accessGrantId: event.authorizationId,
       kind: NotificationKind.albumShared,
       eventId: event.eventId,
@@ -72,9 +72,7 @@ export const build__NotificationGuestAlbumSharedStrategy = ({
     return {
       recipients,
       actorId: event.actorId,
-      // Redundant with subjectId for this kind, and deliberately so: subjectId means
-      // "the generator" and only happens to be a grant here, whereas accessGrantId
-      // means "the grant" for every kind that has one. The send path reads the latter.
+      // Required for this kind: the send path looks the invite's link token up by it.
       accessGrantId: event.authorizationId,
       kind: NotificationKind.guestAlbumShared,
       eventId: event.eventId,

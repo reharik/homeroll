@@ -44,8 +44,12 @@ export type LoggerDeps = {
   config: LoggerConfig;
 };
 
+// Errors are excluded on purpose: name/message/stack are not enumerable, so an Error treated
+// as a meta object copies to nothing and the log line loses the cause.
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
-  return value != null && typeof value === 'object' && !Array.isArray(value);
+  return (
+    value != null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Error)
+  );
 };
 
 const isErrorWithResponse = (err: unknown): err is ErrorWithResponse => {
@@ -73,6 +77,18 @@ const extractErrorMeta = (err: Error): LogMeta => {
 
   return meta;
 };
+
+// For the same reason an Error inside meta (`{ jobId, error: e }`) would print as `{}`, so
+// spell it out. `err` is left alone: the formats below render that key themselves.
+const expandErrors = (meta: LogMeta): LogMeta =>
+  Object.fromEntries(
+    Object.entries(meta).map(([key, value]) => [
+      key,
+      key !== 'err' && value instanceof Error
+        ? { ...extractErrorMeta(value), stack: value.stack }
+        : value,
+    ]),
+  );
 
 const toError = (e: unknown): Error =>
   e instanceof Error ? e : new Error(typeof e === 'string' ? e : JSON.stringify(e));
@@ -136,7 +152,9 @@ const wrap = (w: WinstonLogger): Logger => {
     const payload: Record<string, unknown> = {};
 
     if (isPlainObject(meta)) {
-      Object.assign(payload, meta);
+      Object.assign(payload, expandErrors(meta));
+    } else if (meta instanceof Error) {
+      payload.err = meta;
     } else if (meta !== undefined) {
       payload.data = meta;
     }

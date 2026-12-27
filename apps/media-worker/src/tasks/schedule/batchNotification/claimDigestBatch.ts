@@ -1,8 +1,10 @@
 import { notEmpty } from '@packages/contracts';
 import { groupByMapping, indexBy, Logger } from '@packages/infrastructure';
 import {
+  AsyncNotification,
   SystemAsyncNotificationRepository,
   SystemUserRepository,
+  UnitOfWork,
   UserContact,
 } from '@packages/worker-core';
 import { Config } from '../../../config';
@@ -20,6 +22,7 @@ export type ClaimDigestBatch = () => Promise<DigestBatchResult | undefined>;
 
 type ClaimDigestBatchDeps = {
   logger: Logger;
+  uow: UnitOfWork;
   systemAsyncNotificationRepository: SystemAsyncNotificationRepository;
   systemUserRepository: SystemUserRepository;
   batchedEmailActivity: BatchedEmailActivity;
@@ -28,6 +31,7 @@ type ClaimDigestBatchDeps = {
 
 export const build__ClaimDigestBatch = ({
   logger,
+  uow,
   systemAsyncNotificationRepository,
   systemUserRepository,
   batchedEmailActivity,
@@ -38,8 +42,11 @@ export const build__ClaimDigestBatch = ({
     // only while exactly one worker process runs. A second worker would select
     // the same rows and double-send. Add SKIP LOCKED + a claim flip before
     // scaling out.
-    const rows = await systemAsyncNotificationRepository.claimNotificationBatch(
-      config.debounceEmailWindowSeconds,
+    const rows = await uow.inTransaction(() =>
+      systemAsyncNotificationRepository.claimNotificationBatch(
+        config.digestQuietSeconds,
+        config.digestMaxWaitSeconds,
+      ),
     );
     if (!rows.length) {
       return;
@@ -60,8 +67,27 @@ export const build__ClaimDigestBatch = ({
     const candidates = rows.filter((r) => notEmpty(r.recipientId));
 
     const payloads: ActivityResult[] = [];
-    for (const activity of batchedEmailActivity) {
-      payloads.push(await activity.execute(candidates));
+    const buildSections = async (recipientRows: AsyncNotification[]) => {
+      const sections: ActivityResult[] = [];
+      for (const activity of batchedEmailActivity) {
+        sections.push(await activity.execute(recipientRows));
+      }
+      return sections;
+    };
+    // Built one recipient at a time so a throw costs that recipient only, and one
+    // transaction each because a failed query aborts its whole transaction: in a shared
+    // one, every recipient after the bad one would fail too.
+    for (const [recipientId, recipientRows] of groupByMapping(candidates, (x) => x.recipientId)) {
+      try {
+        payloads.push(...(await uow.inTransaction(() => buildSections(recipientRows))));
+      } catch (e) {
+        logger.error('[ClaimDigestBatch] digest build threw, treating as a failed send', e, {
+          recipientId,
+          rowIds: recipientRows.map((x) => x.id),
+          eventIds: recipientRows.map((x) => x.eventId),
+        });
+        recipientRows.forEach((row) => outcomes.push({ row, result: 'failed' }));
+      }
     }
 
     // outcomes surfaced by processors (skipped rows) merge with send outcomes below
@@ -80,7 +106,9 @@ export const build__ClaimDigestBatch = ({
     const recipientMap = groupByMapping(liveRows, (x) => x.recipientId);
 
     const userIds = [...recipientMap.keys()];
-    const recipientEmailMap = indexBy(await systemUserRepository.getUserContacts(userIds));
+    const recipientEmailMap = indexBy(
+      await uow.inTransaction(() => systemUserRepository.getUserContacts(userIds)),
+    );
     return { recipientMap, payloads, recipientEmailMap, outcomes };
   };
 };
