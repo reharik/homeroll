@@ -71,8 +71,12 @@ export const build__AddComment = ({
       if (!parentComment) {
         return fail(AppErrorCollection.comment.CommentNotFound);
       }
-      command.targetType = parentComment.targetType();
-      command.targetId = parentComment.targetId();
+      if (
+        parentComment.targetId() !== command.targetId ||
+        !parentComment.targetType().equals(command.targetType)
+      ) {
+        return fail(AppErrorCollection.comment.InvalidCommentTarget);
+      }
 
       if (parentComment.isReply()) {
         return fail(AppErrorCollection.comment.ReplyDepthExceeded);

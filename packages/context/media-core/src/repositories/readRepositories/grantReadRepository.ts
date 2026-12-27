@@ -1,3 +1,4 @@
+import { EntityId } from '@packages/contracts';
 import { exists } from '../../infrastructure/repositories/exists';
 import { withLiveAuthorizationFilter } from '../queryHelpers';
 import type {
@@ -32,6 +33,19 @@ export const build__GrantReadRepository = ({ uow }: ReadRepositoryDeps): GrantRe
         .andWhereRaw('? = ANY(COALESCE("grant".operations, ag.operations))', [
           input.operation.value,
         ]),
+    );
+  },
+  hasActiveGrant: async (input: {
+    mediaItemId: EntityId;
+    viewerId: EntityId;
+  }): Promise<boolean> => {
+    return exists(
+      uow
+        .db()('grant')
+        .join('access_grant as ag', 'ag.id', 'grant.access_grant_id')
+        .where('grant.media_item_id', input.mediaItemId)
+        .where('grant.granted_to_user', input.viewerId)
+        .modify(withLiveAuthorizationFilter(uow.db(), 'ag')),
     );
   },
 });
