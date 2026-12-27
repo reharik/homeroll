@@ -24,7 +24,7 @@ export type CommentSection = CommentSectionItem[];
 
 export type ReactionItem = { reactorName: string; reactionTargetType: ReactionTargetKind };
 export type ReactionSection = {
-  containerId: string;
+  targetId: string; // what was reacted to: the comment or the media item
   mediaId: string;
   reactions: ReactionItem[];
 }[];

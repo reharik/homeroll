@@ -23,7 +23,7 @@ export const build__NotificationDispatcher = ({
   return {
     name: 'NotificationDispatcher',
     handles: [...byKind.keys()],
-    processor: async (event) => {
+    processor: async (event, batch) => {
       const strategy = byKind.get(event.kind);
       if (!strategy) {
         scopedLogger.warn('[NotificationDispatcher] no strategy for event kind — dropping event', {
@@ -40,7 +40,7 @@ export const build__NotificationDispatcher = ({
         strategy: strategy.name,
       });
 
-      const resolved = await strategy.resolve(event);
+      const resolved = await strategy.resolve(event, batch);
       if (!resolved) {
         return;
       }
@@ -56,8 +56,9 @@ export const build__NotificationDispatcher = ({
           actorId: resolved.actorId,
           resolvedRecipientIds: resolved.recipients.map((r) => r.id),
           kind: resolved.kind.value,
-          containerId: resolved.containerId,
-          subjectId: resolved.subjectId,
+          albumId: 'albumId' in resolved ? resolved.albumId : undefined,
+          mediaItemId: 'mediaItemId' in resolved ? resolved.mediaItemId : undefined,
+          commentId: 'commentId' in resolved ? resolved.commentId : undefined,
         });
         return;
       }
@@ -69,8 +70,9 @@ export const build__NotificationDispatcher = ({
         kind: resolved.kind.value,
         recipientCount: recipients.length,
         recipientIds: recipients.map((r) => r.id),
-        containerId: resolved.containerId,
-        subjectId: resolved.subjectId,
+        albumId: 'albumId' in resolved ? resolved.albumId : undefined,
+        mediaItemId: 'mediaItemId' in resolved ? resolved.mediaItemId : undefined,
+        commentId: 'commentId' in resolved ? resolved.commentId : undefined,
         branches: strategy.branches,
       });
     },

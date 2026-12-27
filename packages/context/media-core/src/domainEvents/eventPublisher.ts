@@ -2,8 +2,10 @@ import { RequestScopeLifeCycle, ScopedLogger } from '@packages/infrastructure';
 import { DomainEventHandlers } from '../generated/ioc-registry.types';
 import { DomainEvent } from './domainEvent';
 
+/** `batch` is everything published with `event` (one request's events), itself included. */
 export type DomainEventProcessor<K extends DomainEvent['kind'] = DomainEvent['kind']> = (
   event: Extract<DomainEvent, { kind: K }>,
+  batch: readonly DomainEvent[],
 ) => Promise<void>;
 
 export interface DomainEventHandler<
@@ -57,7 +59,7 @@ export const build__DomainEventPublisher = ({
         for (const handler of list) {
           handlerNameList.push(handler.name);
           try {
-            await handler.processor(event);
+            await handler.processor(event, events);
           } catch (err) {
             scopedLogger.error('event handler failed', {
               kind: event.kind,

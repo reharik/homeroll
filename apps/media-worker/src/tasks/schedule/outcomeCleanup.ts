@@ -23,8 +23,11 @@ const rowMeta = (row: AsyncNotification): Record<string, unknown> => ({
   rowId: row.id,
   kind: row.kind.value,
   recipientId: row.recipientId,
-  containerId: row.containerId,
-  subjectId: row.subjectId,
+  eventId: row.eventId,
+  correlationId: row.correlationId,
+  mediaItemId: row.mediaItemId,
+  albumId: row.albumId,
+  commentId: row.commentId,
   attempts: row.attempts,
 });
 

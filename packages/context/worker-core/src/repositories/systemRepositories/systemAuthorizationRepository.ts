@@ -1,4 +1,4 @@
-import { AuthorizationKind, EntityId, Operation } from '@packages/contracts';
+import { AuthorizationKind, AuthorizationOrigin, EntityId, Operation } from '@packages/contracts';
 import { withEnumRevival } from '@reharik/smart-enum-knex';
 import { UnitOfWork } from '../../infrastructure';
 import { withLiveAuthorizationFilter } from '../queryHelpers';
@@ -26,6 +26,7 @@ type AuthorizationRow = {
   grantedToUser?: EntityId;
   linkToken?: string;
   kind: AuthorizationKind;
+  origin: AuthorizationOrigin;
   operations: Operation[];
   expiresAt?: Date;
   revokedAt?: Date;
@@ -86,6 +87,7 @@ const authorizationFields = [
   'id',
   'albumId',
   'kind',
+  'origin',
   'grantedBy',
   'grantedToUser',
   'linkToken',
@@ -118,9 +120,15 @@ export const build__SystemAuthorizationRepository = ({
         .where({ id })
         .modify(withLiveAuthorizationFilter(uow.db()))
         .first<AnyAuthorizationRow>(authorizationFields),
-      { operations: Operation, kind: AuthorizationKind },
+      { operations: Operation, kind: AuthorizationKind, origin: AuthorizationOrigin },
     );
     if (!row) {
+      return undefined;
+    }
+    // The guest signed up while the invite was queued. Conversion reuses the invite's row
+    // as a PUBLIC link under the same id, so this is an expected "no longer pending", not
+    // the wrong-id bug the throw below is for.
+    if (isAuthorizationKind(row, 'PUBLIC') && row.origin.equals(AuthorizationOrigin.converted)) {
       return undefined;
     }
     // Selecting by id alone can return any of the three kinds, so the row is typed as the

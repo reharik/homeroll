@@ -1,10 +1,4 @@
-import {
-  EntityId,
-  NotificationContainerType,
-  NotificationKind,
-  NotificationSubjectType,
-  ReactionEmoji,
-} from '@packages/contracts';
+import { EntityId, NotificationKind, ReactionEmoji } from '@packages/contracts';
 import { RequestScopeLifeCycle } from '@packages/infrastructure';
 import { DomainEvent } from '../domainEvents';
 import { UserContact } from '../repositories';
@@ -18,10 +12,6 @@ export type Recipient = Pick<UserContact, 'id' | 'userStatus'>;
 type ResolvedBase = {
   recipients: Recipient[];
   actorId: EntityId;
-  containerType: NotificationContainerType; // container / context
-  containerId: EntityId;
-  subjectType: NotificationSubjectType; // most-specific entity; == container when none finer; authorization for token cases
-  subjectId: EntityId;
   accessGrantId?: EntityId; // the grant this was minted for; absent for the activity kinds
   eventId: string;
   correlationId: string;
@@ -45,7 +35,7 @@ export type ResolvedNotification =
       kind: typeof NotificationKind.reactionAdded;
       commentId?: string;
       mediaItemId: string;
-      reactionKind: ReactionEmoji;
+      reactionKind: Exclude<ReactionEmoji, typeof ReactionEmoji.comment>;
     });
 
 // One per event kind. `branches` declares routing — the grid holes live here,
@@ -56,5 +46,9 @@ export interface NotificationStrategy<
   name: string; // log identity — which strategy won the dispatcher's kind lookup
   handles: K[];
   branches: NotificationBranch[];
-  resolve: (event: Extract<DomainEvent, { kind: K }>) => Promise<ResolvedNotification | undefined>;
+  // `batch` is everything published with `event`, for kinds that another event can make redundant.
+  resolve: (
+    event: Extract<DomainEvent, { kind: K }>,
+    batch: readonly DomainEvent[],
+  ) => Promise<ResolvedNotification | undefined>;
 }

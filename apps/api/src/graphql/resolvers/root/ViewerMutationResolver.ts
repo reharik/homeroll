@@ -8,19 +8,16 @@ const viewerMutationResolvers: Pick<Resolvers, 'Mutation'> = {
         albumId: args.input.albumId,
       });
     }),
-
-    markSurfaceSeen: authenticatedWriteResolver(
-      async (_parent, { containerType, containerId, kind }, ctx) => {
-        return ctx.writeServices.markActivitySeen.clearBySurface({
-          containerType,
-          containerId,
-          kind,
-        });
+    markMediaItemNotificationsSeen: authenticatedWriteResolver(
+      async (_parent, { mediaItemId }, ctx) => {
+        return ctx.writeServices.markActivitySeen.markMediaItemSeen(mediaItemId);
       },
     ),
-
-    markItemsSeen: authenticatedWriteResolver(async (_parent, { ids }, ctx) => {
-      return ctx.writeServices.markActivitySeen.clearByIds({ ids });
+    markAlbumNotificationsSeen: authenticatedWriteResolver(async (_parent, { albumId }, ctx) => {
+      return ctx.writeServices.markActivitySeen.markAlbumSeen(albumId);
+    }),
+    markAllNotificationsSeen: authenticatedWriteResolver(async (_parent, args, ctx) => {
+      return ctx.writeServices.markActivitySeen.markAllSeen();
     }),
 
     deleteShareContact: authenticatedWriteResolver(async (_parent, args, ctx) => {

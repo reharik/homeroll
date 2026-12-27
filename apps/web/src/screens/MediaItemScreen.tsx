@@ -6,6 +6,7 @@ import { MediaItemDetailPanel } from '../features/media/MediaItemDetailPanel';
 import { MediaItemViewerScreen } from '../features/media/viewer/MediaItemViewerScreen';
 import { ViewerMediaItemDetailDocument } from '../graphql/generated/types';
 import { getQueryRenderState } from '../hooks/getQueryRenderState';
+import { useUnseenCommentsForVisit } from '../hooks/useUnseenCommentsForVisit';
 import { NotFoundState } from '../ui/NotFoundState';
 import { Toast } from '../ui/Toast';
 import type { MediaItemDetailVM } from '../viewModels/';
@@ -20,6 +21,8 @@ export const MediaItemScreen = () => {
   // `?album=<id>[&group&sort]` → that album in that view; no `album` → the library.
   const [searchParams] = useSearchParams();
   const gallerySource = useMemo(() => gallerySourceFromSearchParams(searchParams), [searchParams]);
+
+  const isCommentUnseen = useUnseenCommentsForVisit(mediaId);
 
   const query = useQuery(ViewerMediaItemDetailDocument, {
     variables: { mediaItemId: mediaId ?? '' },
@@ -62,6 +65,7 @@ export const MediaItemScreen = () => {
           <MediaItemDetailPanel
             ref={slot.panelRef}
             mediaItem={slot.mediaItem}
+            isCommentUnseen={isCommentUnseen}
             onDismissScreen={slot.onDismissScreen}
             onSaved={handleAfterSave}
             onEditingSessionChange={slot.onEditingSessionChange}

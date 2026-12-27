@@ -1,0 +1,20 @@
+type AlbumSummary {
+  id: ID!
+  name: String!
+}
+type MediaItemSummary {
+  id: ID!
+  kind: MediaKind
+}
+type CommentSummary {
+  id: ID!
+  snippet: String!
+  author: Person
+}
+# currently only used by notifications but should eventually replace all
+# people type objects e.g. owner, albumMember etc
+type Person {
+  id: ID!
+  firstName: String!
+  lastName: String!
+}

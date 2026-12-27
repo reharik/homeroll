@@ -5,7 +5,7 @@ import { UserContact } from '@packages/worker-core';
 import { Config } from '../../../config';
 import { ActivityResult, LivingRow } from './batchedPayloads/types';
 
-type SendResult =
+export type SendResult =
   | { kind: 'sent'; messageId: string; email: string }
   | { kind: 'failed' }
   | { kind: 'skipped'; reason: string };

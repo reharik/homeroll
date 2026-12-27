@@ -1,10 +1,5 @@
-import {
-  AsyncNotificationKind,
-  BatchedPayloadKind,
-  filterByMember,
-  notEmpty,
-} from '@packages/contracts';
-import { groupByMapping, indexBy } from '@packages/infrastructure';
+import { AsyncNotificationKind, BatchedPayloadKind, filterByMember } from '@packages/contracts';
+import { groupByMapping, indexBy, Logger } from '@packages/infrastructure';
 import { CommentSection } from '@packages/notifications';
 import {
   AsyncNotification,
@@ -13,6 +8,7 @@ import {
 } from '@packages/worker-core';
 import { pickEnum } from '@reharik/smart-enum';
 import { RowOutcome } from '../../outcomeCleanup';
+import { splitByRequiredIds } from '../../splitByRequiredIds';
 import { ActivityResult, BatchedEmailPayload } from './types';
 
 export interface CommentActivity extends BatchedEmailPayload {
@@ -22,6 +18,7 @@ export interface CommentActivity extends BatchedEmailPayload {
 type CommentActivityDeps = {
   systemUserRepository: SystemUserRepository;
   systemCommentRepository: SystemCommentRepository;
+  logger: Logger;
 };
 
 const truncate = (s: string, max = 140) => {
@@ -34,15 +31,18 @@ const truncate = (s: string, max = 140) => {
 export const build__CommentActivity = ({
   systemUserRepository,
   systemCommentRepository,
+  logger,
 }: CommentActivityDeps): CommentActivity => ({
   execute: async (rows): Promise<ActivityResult> => {
     const commentRowKind = pickEnum(AsyncNotificationKind, ['commentPosted', 'replyPosted']);
-    const commentRows = filterByMember(rows, 'kind', commentRowKind);
+    const { complete: commentRows, incomplete } = splitByRequiredIds(
+      filterByMember(rows, 'kind', commentRowKind),
+      ['commentId', 'mediaItemId'],
+      logger,
+    );
 
-    // The comment id is the row's subject (was `data.commentId` before the
-    // container/subject rename; asyncWriter no longer writes a data bag).
     const comments = await systemCommentRepository.getCommentsByIds(
-      commentRows.map((x) => x.subjectId).filter(notEmpty),
+      commentRows.map((x) => x.commentId),
     );
     const users = await systemUserRepository.getUserContacts(comments.map((x) => x.authorId));
     const userMap = indexBy(users);
@@ -52,7 +52,7 @@ export const build__CommentActivity = ({
     // Invariant: every claimed row of this section's kinds exits as exactly one
     // of skipped (with reason) or resolved (→ livingRows).
     const resolved = commentRows.map((row) => {
-      const comment = commentMap.get(row.subjectId);
+      const comment = commentMap.get(row.commentId);
       if (!comment)
         return {
           row,
@@ -65,14 +65,15 @@ export const build__CommentActivity = ({
         row,
         result: 'resolved' as const,
         recipientId: row.recipientId,
-        mediaItemId: row.containerId,
+        mediaItemId: row.mediaItemId,
         line: { snippet: truncate(comment.body), commenterName, kind: row.kind },
       };
     });
 
-    const deadRows: RowOutcome[] = resolved
-      .filter((r) => r.result === 'skipped')
-      .map(({ row, reason }) => ({ row, result: 'skipped' as const, reason }));
+    const deadRows: RowOutcome[] = [
+      ...incomplete,
+      ...resolved.filter((r) => r.result === 'skipped'),
+    ].map(({ row, reason }) => ({ row, result: 'skipped' as const, reason }));
 
     const survivors = resolved.filter(
       (r): r is Extract<(typeof resolved)[number], { result: 'resolved' }> =>

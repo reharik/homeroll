@@ -1,13 +1,13 @@
-import { AlbumItemSortBy, EntityType, Operation, SortDir } from '@packages/contracts';
+import { AlbumItemSortBy, Operation, SortDir } from '@packages/contracts';
 import { ArrowUpRight } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { PagingState } from '../../hooks/getPaginatedQueryRenderState';
 import { UseAppMutationStateResult } from '../../hooks/useAppMutation';
 import { useDownloadMedia } from '../../hooks/useDownloadMedia';
-import { useInAppNotification } from '../../hooks/useInAppNotification';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useMultiSelectGallery } from '../../hooks/useMultiSelectGallery';
+import { useUnseenNotifications } from '../../hooks/useUnseenNotifications';
 import { AppModal } from '../../ui/AppModal';
 import { Button } from '../../ui/Button';
 import { ConfirmationModal } from '../../ui/ConfirmationModal';
@@ -81,7 +81,7 @@ export const AlbumSection = ({
   paging,
 }: AlbumSectionProps) => {
   const albumScrollRef = useRef<HTMLDivElement>(null);
-  const { isTargetUnseen } = useInAppNotification();
+  const { isPhotoUnseen } = useUnseenNotifications();
   const [metaCompact, setMetaCompact] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | undefined>(undefined);
   const dismissAlbumToast = useCallback((): void => {
@@ -296,7 +296,7 @@ export const AlbumSection = ({
                   buildTileHref={buildTileHref}
                   canReact
                   onReactionsRefetch={reloadData}
-                  hasUnseen={isTargetUnseen(EntityType.mediaItem, item.mediaItem.id)}
+                  hasUnseen={isPhotoUnseen(item.mediaItem.id)}
                 />
               )}
             />

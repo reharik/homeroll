@@ -129,7 +129,7 @@ services:
       # for e2e testing
       SLOW_SWEEP_INTERVAL_MS: 5000
       FAST_SWEEP_INTERVAL_MS: 5000
-      DEBOUNCE_EMAIL_WINDOW_SECONDS: 5
+      DIGEST_QUIET_SECONDS: 5
       # Idle-poll interval; only bites for the first job after the queue
       # drains (the loop re-claims back-to-back while work exists).
       MEDIA_WORKER_POLL_MS: 2500

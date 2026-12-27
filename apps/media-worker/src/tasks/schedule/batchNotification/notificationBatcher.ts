@@ -5,7 +5,7 @@ import { WorkerTaskOutcome } from '../../../types';
 import { HandleNotificationOutcomes } from '../handleNotificationOutcomes';
 import { summarizeOutcomes } from '../outcomeCleanup';
 import { ClaimDigestBatch } from './claimDigestBatch';
-import { SendBatchNotification } from './sendBatchNotification';
+import { SendBatchNotification, SendResult } from './sendBatchNotification';
 
 export type NotificationBatcher = () => Promise<WorkerTaskOutcome>;
 
@@ -27,19 +27,30 @@ export const build__NotificationBatcher = ({
   handleNotificationOutcomes,
 }: NotificationBatcherDeps): NotificationBatcher => {
   return async (): Promise<WorkerTaskOutcome> => {
-    const batchResult = await uow.inTransaction(claimDigestBatch);
+    const batchResult = await claimDigestBatch();
     if (!batchResult) {
       return 'idle';
     }
     const { recipientMap, payloads, recipientEmailMap, outcomes } = batchResult;
     // begin ses processing
     for (const [recipientId, rowsForRecipient] of recipientMap) {
-      const r = await sendBatchNotification({
-        recipientId,
-        rowsForRecipient,
-        payloads,
-        recipientEmailMap,
-      });
+      let r: SendResult;
+      try {
+        r = await sendBatchNotification({
+          recipientId,
+          rowsForRecipient,
+          payloads,
+          recipientEmailMap,
+        });
+      } catch (e) {
+        // The subject line is built inside notify(), so a bad payload can still throw here.
+        logger.error('[notificationBatcher] digest send threw, treating as a failed send', e, {
+          recipientId,
+          rowIds: rowsForRecipient.map((x) => x.id),
+          eventIds: rowsForRecipient.map((x) => x.eventId),
+        });
+        r = { kind: 'failed' };
+      }
       if (r.kind === 'skipped') {
         rowsForRecipient.forEach((row) =>
           outcomes.push({ row, result: 'skipped', reason: r.reason }),

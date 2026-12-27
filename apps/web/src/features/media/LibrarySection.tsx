@@ -1,5 +1,5 @@
 import { useApolloClient, useQuery } from '@apollo/client/react';
-import { EntityType, MediaItemSortBy, Operation } from '@packages/contracts';
+import { MediaItemSortBy, Operation } from '@packages/contracts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { evictFieldOnCachedEntities } from '../../graphql/evictFieldOnCachedEntities';
@@ -13,8 +13,8 @@ import {
 import { PagingState } from '../../hooks/getPaginatedQueryRenderState';
 import { useAppMutationState } from '../../hooks/useAppMutation';
 import { useDownloadMedia } from '../../hooks/useDownloadMedia';
-import { useInAppNotification } from '../../hooks/useInAppNotification';
 import { useMultiSelectGallery } from '../../hooks/useMultiSelectGallery';
+import { useUnseenNotifications } from '../../hooks/useUnseenNotifications';
 import { AppModal } from '../../ui/AppModal';
 import { ConfirmationModal } from '../../ui/ConfirmationModal';
 import { EmptyState } from '../../ui/EmptyState';
@@ -64,7 +64,7 @@ export const LibrarySection = ({
 }: LibrarySectionProps) => {
   const scrollRootRef = useRef<HTMLDivElement>(null);
   const client = useApolloClient();
-  const { isTargetUnseen } = useInAppNotification();
+  const { isPhotoUnseen } = useUnseenNotifications();
   const [addToAlbumOpen, setAddToAlbumOpen] = useState(false);
   const [deleteMediaOpen, setDeleteMediaOpen] = useState(false);
   const [shareMediaOpen, setShareMediaOpen] = useState(false);
@@ -282,7 +282,7 @@ export const LibrarySection = ({
                   buildTileHref={buildTileHref}
                   canReact
                   onReactionsRefetch={reloadData}
-                  hasUnseen={isTargetUnseen(EntityType.mediaItem, item.id)}
+                  hasUnseen={isPhotoUnseen(item.id)}
                 />
               )}
             />

@@ -11,4 +11,6 @@ export * from './withAttachViewerMembership';
 export * from './withCollectionInfo';
 export * from './withGrantBy';
 export * from './withLiveAuthorizationFilter';
+export * from './withUsableAlbumFor';
 export * from './withViewableByMemberOrAlbumGrant';
+export * from './withVisibleReadyMediaItem';

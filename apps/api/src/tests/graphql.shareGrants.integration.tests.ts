@@ -207,6 +207,115 @@ describe('grantUserAuthorizationsForMediaItems (integration)', () => {
     });
   });
 
+  // A share grants access and adds items in one request, and itemAdded recipients are read
+  // after the commit, so the new grantee used to get albumShared AND itemAdded.
+  describe('When one request both shares an album and adds items to it', () => {
+    const notificationKindsFor = async (userId: string) => {
+      const inApp = await database('inAppNotification')
+        .where({ viewerId: userId })
+        .select<{ kind: string }[]>('kind');
+      const email = await database('asyncNotification')
+        .where({ recipientId: userId })
+        .select<{ kind: string }[]>('kind');
+      return {
+        inApp: inApp.map((x) => x.kind).sort(),
+        email: email.map((x) => x.kind).sort(),
+      };
+    };
+    const clearNotifications = async () => {
+      await database('inAppNotification').delete();
+      await database('asyncNotification').delete();
+    };
+    const onlyShared = { inApp: ['ALBUM_SHARED'], email: ['ALBUM_SHARED'] };
+    const onlyAdded = { inApp: ['ITEM_ADDED'], email: ['ITEM_ADDED'] };
+
+    const shareLooseItems = async (mediaItemIds: string[], grantedToHandles: string[]) => {
+      const res = await share({ mediaItemIds, grantedToHandles });
+      expect(res.json.errors).toBeUndefined();
+      expect(res.json.data?.grantUserAuthorizationsForMediaItems?.errors ?? []).toEqual([]);
+      const album = await database('album')
+        .where({ isShadowAlbum: true })
+        .first<{ id: string }>('id');
+      return album.id;
+    };
+
+    it('should notify the recipient of one shared photo once', async () => {
+      const item = await createOwnedMediaItem(loggedInViewer1);
+      await shareLooseItems([item], [VIEWER_A_EMAIL]);
+      expect(await notificationKindsFor(TEST_VIEWER_A_ID)).toEqual(onlyShared);
+    });
+
+    it('should notify each recipient of several shared photos once', async () => {
+      const items = [
+        await createOwnedMediaItem(loggedInViewer1),
+        await createOwnedMediaItem(loggedInViewer1),
+      ];
+      await shareLooseItems(items, [VIEWER_A_EMAIL, VIEWER_B_EMAIL]);
+      expect(await notificationKindsFor(TEST_VIEWER_A_ID)).toEqual(onlyShared);
+      expect(await notificationKindsFor(TEST_VIEWER_B_ID)).toEqual(onlyShared);
+    });
+
+    it('should still notify about an item added by a later request', async () => {
+      const albumId = await shareLooseItems(
+        [await createOwnedMediaItem(loggedInViewer1)],
+        [VIEWER_A_EMAIL],
+      );
+      const later = await createOwnedMediaItem(loggedInViewer1);
+      await clearNotifications();
+
+      const res = await executeGraphQL<{ AddMediaItemsToAlbum: { errors: unknown[] | null } }>({
+        query: `
+          mutation Add($albumId: ID!, $mediaItemIds: [ID!]!) {
+            AddMediaItemsToAlbum(input: { albumId: $albumId, mediaItemIds: $mediaItemIds }) {
+              errors { code }
+            }
+          }
+        `,
+        variables: { albumId, mediaItemIds: [later] },
+        context: loggedInViewer1,
+      });
+      expect(res.json.errors).toBeUndefined();
+      expect(res.json.data?.AddMediaItemsToAlbum.errors ?? []).toEqual([]);
+      expect(await notificationKindsFor(TEST_VIEWER_A_ID)).toEqual(onlyAdded);
+    });
+
+    it('should still tell someone who already had access about the added item', async () => {
+      const albumId = await shareLooseItems(
+        [await createOwnedMediaItem(loggedInViewer1)],
+        [VIEWER_A_EMAIL],
+      );
+      const added = await createOwnedMediaItem(loggedInViewer1);
+      await clearNotifications();
+
+      const res = await executeGraphQL<
+        Record<
+          'AddMediaItemsToAlbum' | 'grantUserAuthorizationForAlbum',
+          { errors: unknown[] | null }
+        >
+      >({
+        query: `
+          mutation AddAndShare($albumId: ID!, $mediaItemIds: [ID!]!, $handles: [String!]!) {
+            AddMediaItemsToAlbum(input: { albumId: $albumId, mediaItemIds: $mediaItemIds }) {
+              errors { code }
+            }
+            grantUserAuthorizationForAlbum(
+              input: { albumId: $albumId, grantedToHandles: $handles }
+            ) {
+              errors { code }
+            }
+          }
+        `,
+        variables: { albumId, mediaItemIds: [added], handles: [VIEWER_B_EMAIL] },
+        context: loggedInViewer1,
+      });
+      expect(res.json.errors).toBeUndefined();
+      expect(res.json.data?.AddMediaItemsToAlbum.errors ?? []).toEqual([]);
+      expect(res.json.data?.grantUserAuthorizationForAlbum.errors ?? []).toEqual([]);
+      expect(await notificationKindsFor(TEST_VIEWER_A_ID)).toEqual(onlyAdded);
+      expect(await notificationKindsFor(TEST_VIEWER_B_ID)).toEqual(onlyShared);
+    });
+  });
+
   describe('ownership guard', () => {
     it('rejects sharing an item the viewer does not own and writes no grant for it', async () => {
       // Item owned by Viewer A; Viewer 1 (default) tries to share it.

@@ -1,5 +1,5 @@
 import { useApolloClient, useQuery } from '@apollo/client/react';
-import { AlbumItemSortBy, EntityType, InAppNotificationType, SortDir } from '@packages/contracts';
+import { AlbumItemSortBy, SortDir } from '@packages/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
@@ -23,14 +23,11 @@ import {
   AddMediaItemsToAlbumMutation,
   DeleteAlbumItemsFromAlbumDocument,
   DeleteAlbumItemsFromAlbumMutation,
-  MarkSurfaceSeenDocument,
   MediaItemSortBy,
   SetCoverMediaDocument,
   SetCoverMediaMutation,
   ViewerAlbumDetailDocument,
-  ViewerInAppNotificationDocument,
   ViewerLibraryDocument,
-  ViewerSharedWithMeAlbumsDocument,
 } from '../graphql/generated/types';
 import { usePaginatedQueryRenderState } from '../hooks/getPaginatedQueryRenderState';
 import { useAppMutationState } from '../hooks/useAppMutation';
@@ -39,7 +36,6 @@ import {
   limitCoveringLoaded,
   useCachedFirstPageLimit,
 } from '../hooks/useCachedFirstPageLimit';
-import { useInAppNotification } from '../hooks/useInAppNotification';
 import { useProcessingMediaItems } from '../hooks/useProcessingMediaItems';
 import { NotFoundState } from '../ui/NotFoundState';
 import { Toast } from '../ui/Toast';
@@ -55,8 +51,6 @@ export const AlbumScreen = () => {
   const removeFromAlbumMutation = useAppMutationState();
   const addAlbumCoverMutation = useAppMutationState();
   const apolloClient = useApolloClient();
-  const { anyUnseenMatching } = useInAppNotification();
-  const markedSeenAlbumIdRef = useRef<string | null>(null);
   // The view (grouping + sort direction) lives in the URL and is the source of truth for the
   // query variables, so back navigation remounts with the same view — and therefore reads the
   // same cached list (Album.items is keyed by sort) and can take the serve-from-cache path.
@@ -167,53 +161,6 @@ export const AlbumScreen = () => {
     },
     buildPageVariables,
   });
-
-  // Opening an album = seeing its container-level activity. Surface-clear once the
-  // detail resolves, once per album. Kind-scoped: an album can carry itemAdded (new
-  // media in my album) and/or albumShared (a shared album). We clear BOTH kinds —
-  // each is a no-op for the album that doesn't have it, and albums never carry
-  // comment rows, so there is no collision with the deferred comment id-clear.
-  // Best-effort: failures are logged, not surfaced.
-  const loadedAlbumId = albumData?.album?.id;
-  useEffect(() => {
-    if (loadedAlbumId == null || markedSeenAlbumIdRef.current === loadedAlbumId) {
-      return;
-    }
-    // Clear only the kinds the client actually holds a row for at this album — skip the
-    // mutation(s) AND the refetch entirely when there's nothing to clear (empty round-trip).
-    // If the array hasn't resolved yet this is empty and the effect re-runs when it does.
-    const kinds = [InAppNotificationType.itemAdded, InAppNotificationType.albumShared].filter(
-      (kind) =>
-        anyUnseenMatching(
-          (r) =>
-            r.containerType.equals(EntityType.album) &&
-            r.containerId === loadedAlbumId &&
-            r.kind.equals(kind),
-        ),
-    );
-    if (kinds.length === 0) {
-      return;
-    }
-    markedSeenAlbumIdRef.current = loadedAlbumId;
-
-    void (async () => {
-      try {
-        await Promise.all(
-          kinds.map((kind) =>
-            apolloClient.mutate({
-              mutation: MarkSurfaceSeenDocument,
-              variables: { containerType: EntityType.album, containerId: loadedAlbumId, kind },
-            }),
-          ),
-        );
-        void apolloClient.refetchQueries({
-          include: [ViewerInAppNotificationDocument, ViewerSharedWithMeAlbumsDocument],
-        });
-      } catch (error) {
-        console.error('markSurfaceSeen failed for album', loadedAlbumId, error);
-      }
-    })();
-  }, [loadedAlbumId, anyUnseenMatching, apolloClient]);
 
   // replace the bare useQuery with the paginated hook
   const buildPickerVariables = useCallback(

@@ -20,8 +20,9 @@ export const build__AsyncWriter =
     scopedLogger.info('[AsyncWriter] enqueueing async_notification row(s)', {
       kind: n.kind.value,
       recipientIds: n.recipients.map((x) => x.id),
-      containerId: n.containerId,
-      subjectId: n.subjectId,
+      albumId: 'albumId' in n ? n.albumId : undefined,
+      mediaItemId: 'mediaItemId' in n ? n.mediaItemId : undefined,
+      commentId: 'commentId' in n ? n.commentId : undefined,
     });
     await Promise.all(
       n.recipients.map((r) =>
@@ -31,12 +32,13 @@ export const build__AsyncWriter =
           kind: n.kind,
           recipientId: r.id,
           actorId: n.actorId,
-          containerType: n.containerType, // was aggregateType
-          containerId: n.containerId, // was aggregateId
-          subjectType: n.subjectType,
-          subjectId: n.subjectId,
           accessGrantId: n.accessGrantId, // undefined for the activity kinds
           attempts: 0,
+          eventId: n.eventId,
+          correlationId: n.correlationId,
+          albumId: 'albumId' in n ? n.albumId : undefined,
+          mediaItemId: 'mediaItemId' in n ? n.mediaItemId : undefined,
+          commentId: 'commentId' in n ? n.commentId : undefined,
         }),
       ),
     );

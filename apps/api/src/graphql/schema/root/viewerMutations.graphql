@@ -1,11 +1,8 @@
 type Mutation {
   deleteAlbum(input: DeleteAlbumInput!): DeleteAlbumResponse!
-  markSurfaceSeen(
-    containerType: EntityType!
-    containerId: ID!
-    kind: InAppNotificationType!
-  ): MarkSeenResponse!
-  markItemsSeen(ids: [ID!]!): MarkSeenResponse!
+  markMediaItemNotificationsSeen(mediaItemId: ID!): MarkSeenResponse
+  markAlbumNotificationsSeen(albumId: ID!): MarkSeenResponse
+  markAllNotificationsSeen: MarkSeenResponse
   deleteShareContact(handle: String!): DeleteShareContactResponse
 }
 
@@ -48,4 +45,5 @@ enum InAppNotificationType {
   ALBUM_SHARED
   COMMENT_POSTED
   REPLY_POSTED
+  REACTION_ADDED
 }

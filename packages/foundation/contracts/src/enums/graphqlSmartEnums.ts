@@ -7,7 +7,6 @@
 
 import { enumeration, type Enumeration } from '@reharik/smart-enum';
 
-const activitySurfaceInput = ['albums', 'recent', 'sharedAlbums'] as const;
 const albumItemSortByInput = {
   createdAt: {
     display: 'None',
@@ -63,6 +62,7 @@ const inAppNotificationTypeInput = [
   'albumShared',
   'commentPosted',
   'itemAdded',
+  'reactionAdded',
   'replyPosted',
 ] as const;
 const mediaAssetKindInput = {
@@ -96,7 +96,6 @@ const sharedWithMeAlbumSortByInput = {
 } as const;
 const sortDirInput = ['asc', 'desc'] as const;
 
-export type ActivitySurface = Enumeration<typeof ActivitySurface>;
 export type AlbumItemSortBy = Enumeration<typeof AlbumItemSortBy>;
 export type AlbumMemberSortBy = Enumeration<typeof AlbumMemberSortBy>;
 export type AlbumSortBy = Enumeration<typeof AlbumSortBy>;
@@ -111,10 +110,6 @@ export type MediaKind = Enumeration<typeof MediaKind>;
 export type SharedWithMeAlbumSortBy = Enumeration<typeof SharedWithMeAlbumSortBy>;
 export type SortDir = Enumeration<typeof SortDir>;
 
-export const ActivitySurface = enumeration<typeof activitySurfaceInput>('ActivitySurface', {
-  input: activitySurfaceInput,
-  serializeAs: 'value',
-});
 export const AlbumItemSortBy = enumeration<typeof albumItemSortByInput>('AlbumItemSortBy', {
   input: albumItemSortByInput,
   serializeAs: 'value',

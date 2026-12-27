@@ -1,18 +1,13 @@
-import {
-  AsyncNotificationKind,
-  Batching,
-  EntityId,
-  EntityType,
-  NotificationContainerType,
-  NotificationSubjectType,
-} from '@packages/contracts';
+import { AsyncNotificationKind, Batching, EntityId } from '@packages/contracts';
 import { withEnumRevival } from '@reharik/smart-enum-knex';
-import { DateTime } from 'luxon';
 import { UnitOfWork } from '../../infrastructure';
 
 export interface SystemAsyncNotificationRepository {
-  claimNotificationBatch: (window: number) => Promise<AsyncNotification[]>;
-  claimIndividualNotifications: (window: number) => Promise<AsyncNotification[]>;
+  claimNotificationBatch: (
+    quietSeconds: number,
+    maxWaitSeconds: number,
+  ) => Promise<AsyncNotification[]>;
+  claimIndividualNotifications: () => Promise<AsyncNotification[]>;
   deleteCompletedRecords: (ids: string[]) => Promise<void>;
   bumpRecordAttemptsByIds: (ids: string[]) => Promise<void>;
 }
@@ -33,13 +28,13 @@ export type AsyncNotification = {
   channel: 'email' | 'sms';
   kind: AsyncNotificationKind;
   recipientId: EntityId;
-  containerType: NotificationContainerType;
-  containerId: EntityId;
-  subjectType: NotificationSubjectType;
-  subjectId: EntityId;
-  dirtySince: DateTime;
+  eventId: string;
+  correlationId: string;
+  actorId?: EntityId;
+  commentId?: EntityId;
+  mediaItemId?: EntityId;
+  albumId?: EntityId;
   attempts: number;
-  actorId: EntityId;
   // The grant this notification was minted for, when there is one. Undefined for the
   // activity kinds (itemAdded / commentPosted / replyPosted / reactionAdded), whose
   // events describe activity on an album or item rather than on a grant and carry no
@@ -48,9 +43,6 @@ export type AsyncNotification = {
   // The domain calls this an Authorization; the column matches the `access_grant`
   // table (and email_delivery.access_grant_id), which is why the names differ.
   accessGrantId?: EntityId;
-  // The `data` jsonb column is intentionally NOT modelled here: token/commentId
-  // migrated to subjectId in the container/subject rename, so nothing reads or
-  // writes it. The column is left in place (see migrations) as an escape hatch.
 };
 
 const asyncNotificationFields = [
@@ -58,11 +50,11 @@ const asyncNotificationFields = [
   'channel',
   'kind',
   'recipientId',
-  'containerType',
-  'containerId',
-  'subjectType',
-  'subjectId',
-  'dirtySince',
+  'eventId',
+  'correlationId',
+  'mediaItemId',
+  'albumId',
+  'commentId',
   'attempts',
   'actorId',
   'accessGrantId',
@@ -75,22 +67,31 @@ export const build__SystemAsyncNotificationRepository = ({
   // only while exactly one worker process runs. A second worker would select
   // the same rows and double-send. Add SKIP LOCKED + a claim flip before
   // scaling out.
-  claimNotificationBatch: async (windowSeconds: number) => {
+  claimNotificationBatch: (quietSeconds: number, maxWaitSeconds: number) => {
+    const batchedKinds = AsyncNotificationKind.items()
+      .filter((x) => x.cadence.equals(Batching.batched))
+      .map((x) => x.value);
+
+    const readyRecipients = uow
+      .db()('asyncNotification')
+      .select('recipientId')
+      .whereIn('kind', batchedKinds)
+      .groupBy('recipientId')
+      .havingRaw(
+        `max(??) < now() - make_interval(secs => ?)
+       or min(??) < now() - make_interval(secs => ?)`,
+        ['createdAt', quietSeconds, 'createdAt', maxWaitSeconds],
+      );
+
     return withEnumRevival(
       uow
         .db()('asyncNotification')
-        .select(asyncNotificationFields)
-        .where('dirtySince', '<', uow.db().raw('now() - make_interval(secs => ?)', [windowSeconds]))
-        .whereIn(
-          'kind',
-          AsyncNotificationKind.items()
-            .filter((x) => x.cadence.equals(Batching.batched))
-            .map((x) => x.value),
-        ),
+        .whereIn('kind', batchedKinds)
+        .whereIn('recipientId', readyRecipients)
+        .orderBy('createdAt')
+        .select(asyncNotificationFields),
       {
         kind: AsyncNotificationKind,
-        containerType: EntityType,
-        subjectType: EntityType,
       },
     );
   },
@@ -98,22 +99,20 @@ export const build__SystemAsyncNotificationRepository = ({
   // only while exactly one worker process runs. A second worker would select
   // the same rows and double-send. Add SKIP LOCKED + a claim flip before
   // scaling out.
-  claimIndividualNotifications: async (windowSeconds: number) => {
+  claimIndividualNotifications: async () => {
     return withEnumRevival(
       uow
         .db()('asyncNotification')
         .select(asyncNotificationFields)
-        .where('dirtySince', '<', uow.db().raw('now() - make_interval(secs => ?)', [windowSeconds]))
         .whereIn(
           'kind',
           AsyncNotificationKind.items()
             .filter((x) => x.cadence.equals(Batching.immediate))
             .map((x) => x.value),
-        ),
+        )
+        .orderBy('createdAt'),
       {
         kind: AsyncNotificationKind,
-        containerType: EntityType,
-        subjectType: EntityType,
       },
     );
   },

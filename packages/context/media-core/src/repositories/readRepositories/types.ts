@@ -134,6 +134,7 @@ export type HasActiveAccessGrantPermissionInput = {
 export interface GrantReadRepository extends RequestScopeLifeCycle {
   hasActiveGrantPermission: (input: HasActiveGrantPermissionInput) => Promise<boolean>;
   hasActiveAccessGrantPermission: (input: HasActiveAccessGrantPermissionInput) => Promise<boolean>;
+  hasActiveGrant: (input: { mediaItemId: EntityId; viewerId: EntityId }) => Promise<boolean>;
 }
 
 export interface AlbumReadRepository extends RequestScopeLifeCycle {

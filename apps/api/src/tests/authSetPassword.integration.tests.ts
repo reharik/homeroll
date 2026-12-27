@@ -191,7 +191,7 @@ describe('setPassword write path (integration)', () => {
       body: undefined,
       ip: '127.0.0.1',
       app: { env: 'test' },
-      state: {},
+      state: { requestId: '123' },
       cookies: {
         set: (name: string, value: string) => {
           cookies.push([name, value]);
@@ -201,6 +201,7 @@ describe('setPassword write path (integration)', () => {
 
     const { apiRequestContext, dispose } = container.resolve('openApiRequestContextScope')({
       logContext: createTestLogContext(),
+      requestContext: { correlationId: ctx.state.requestId },
     });
     try {
       await apiRequestContext.authController.setPassword(ctx);

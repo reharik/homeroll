@@ -2,7 +2,7 @@ import { Menu } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import styled, { css } from 'styled-components';
-import { useInAppNotification } from '../../hooks/useInAppNotification';
+import { useMarkSeenOnNavigation } from '../../hooks/useMarkSeenOnNavigation';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { HeroIllustration } from '../../ui/HeroIllustration';
 import { UploadMediaIconButton } from '../media/UploadMediaIconButton';
@@ -34,47 +34,7 @@ export const AppShell = () => {
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const navRef = useRef<HTMLElement | null>(null);
 
-  // Nav dots derive from the one viewer-level unseen-activity array, keyed on the
-  // backend-computed `surface` — the nav destination the backend already resolved from
-  // (kind + the recipient's ownership of the target). The FE no longer re-derives
-  // owned-vs-shared from `kind`, which is what double-lit "Albums" and "Shared > Albums"
-  // for a single shared album (itemAdded is always a shared album, never your own).
-  // Each surface maps 1:1 to a nav item. Errors degrade to `false` (empty array) so a
-  // failing query never breaks navigation.
-  // AppShell wraps every authed screen (layout route) and stays mounted, so it drives the
-  // single authoritative fetch of the unseen-activity array. Every other consumer reads
-  // cache-first; clears refetch this query, updating all watchers.
-  const { anyUnseenMatching } = useInAppNotification('cache-and-network');
-  // const anySurface = (surface: ActivitySurface) =>
-  //   anyUnseenMatching((r) => r.surface.equals(surface));
-  // const recentUnseen = anySurface(ActivitySurface.recent);
-  // const albumsUnseen = anySurface(ActivitySurface.albums);
-  // // SHARED_ITEMS is gone from ActivitySurface along with the shared-items surface it fed.
-  // // Shares of loose media land in a shadow album and arrive as sharedAlbums activity, as
-  // // do replies on a photo you don't own — so this one dot covers both.
-  // const sharedAlbumsUnseen = anySurface(ActivitySurface.sharedAlbums);
-
-  // const navLinks = useMemo<NavigationItem[]>(() =>
-  //   NAV_LINKS.map(
-  //     (item) => {
-  //       // if (isNavigationParent(item)) {
-  //       return item;
-  //     },
-  //     //     if (item.to === '/shared/albums') {
-  //     //       return { ...item, hasUnseen: sharedAlbumsUnseen };
-  //     //     }
-  //     //     if (item.to === '/albums') {
-  //     //       return { ...item, hasUnseen: albumsUnseen };
-  //     //     }
-  //     //     if (item.to === '/media') {
-  //     //       return { ...item, hasUnseen: recentUnseen };
-  //     //     }
-  //     //     return item;
-  //     //   }),
-  //     // [recentUnseen, albumsUnseen, sharedAlbumsUnseen],
-  //     [],
-  //   ),
-  // );
+  useMarkSeenOnNavigation();
 
   useEffect(() => {
     setOpenMenu(null);

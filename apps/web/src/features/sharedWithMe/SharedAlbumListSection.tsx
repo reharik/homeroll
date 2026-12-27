@@ -1,6 +1,5 @@
-import { EntityType } from '@packages/contracts';
 import styled from 'styled-components';
-import { useInAppNotification } from '../../hooks/useInAppNotification';
+import { useUnseenNotifications } from '../../hooks/useUnseenNotifications';
 import { EmptyState } from '../../ui/EmptyState';
 import { HeroIllustration } from '../../ui/HeroIllustration';
 import { AlbumSummaryVM } from '../../viewModels/';
@@ -21,7 +20,7 @@ type SharedAlbumListSectionProps = {
 };
 
 export const SharedAlbumListSection = ({ nodes }: SharedAlbumListSectionProps) => {
-  const { isTargetUnseen } = useInAppNotification();
+  const { isAlbumUnseen } = useUnseenNotifications();
   return (
     <Container>
       <PageHeader>
@@ -48,7 +47,7 @@ export const SharedAlbumListSection = ({ nodes }: SharedAlbumListSectionProps) =
               selectionActive={false}
               columnCounts={ALBUM_LIST_COLUMNS}
               renderItem={(album) => (
-                <AlbumTile album={album} hasUnseen={isTargetUnseen(EntityType.album, album.id)} />
+                <AlbumTile album={album} hasUnseen={isAlbumUnseen(album.id)} />
               )}
             />
           </GridWrap>

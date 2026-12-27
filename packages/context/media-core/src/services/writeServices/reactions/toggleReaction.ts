@@ -10,6 +10,7 @@ import {
 } from '@packages/contracts';
 import type { CommentRepository } from '../../../repositories/domainRepositories/commentRepository';
 import { MediaItemRepository } from '../../../repositories/domainRepositories/mediaItemRepository';
+import { ValidateOperationService } from '../../readServices/ValidateOperationService';
 import { Reaction } from '../mediaItem/writeMediaItem.types';
 import { WriteServiceBase } from '../writeServiceBaseType';
 
@@ -29,11 +30,13 @@ export interface ToggleReaction extends WriteServiceBase {
 type ToggleReactionDeps = {
   commentRepository: CommentRepository;
   mediaItemRepository: MediaItemRepository;
+  validateOperationService: ValidateOperationService;
 };
 
 export const build__ToggleReaction = ({
   commentRepository,
   mediaItemRepository,
+  validateOperationService,
 }: ToggleReactionDeps): ToggleReaction => {
   return async (command: ToggleReactionCommand): Promise<OperationResult<ToggleReactionResult>> => {
     const { targetType, targetId, emoji, viewer } = command;
@@ -55,12 +58,26 @@ export const build__ToggleReaction = ({
       if (!mediaItem) {
         return fail(AppErrorCollection.reaction.ReactionTargetNotFound);
       }
+      const isAbleToView = await validateOperationService.authorizeMediaView({
+        mediaItemId: targetId,
+        viewerId: viewer.id,
+      });
+      if (!isAbleToView) {
+        return isAbleToView;
+      }
       mediaItem.toggleReaction(newReaction, viewer.id);
       await mediaItemRepository.save(mediaItem);
     } else {
       const comment = await commentRepository.getById(targetId);
       if (!comment) {
         return fail(AppErrorCollection.reaction.ReactionTargetNotFound);
+      }
+      const isAbleToView = await validateOperationService.authorizeMediaView({
+        mediaItemId: comment.targetId(),
+        viewerId: viewer.id,
+      });
+      if (!isAbleToView.success) {
+        return isAbleToView;
       }
       comment.toggleReaction(newReaction, viewer.id);
       await commentRepository.save(comment);

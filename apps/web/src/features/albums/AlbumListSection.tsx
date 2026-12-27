@@ -1,7 +1,6 @@
-import { EntityType } from '@packages/contracts';
 import { useState } from 'react';
 import styled from 'styled-components';
-import { useInAppNotification } from '../../hooks/useInAppNotification';
+import { useUnseenNotifications } from '../../hooks/useUnseenNotifications';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { HeroIllustration } from '../../ui/HeroIllustration';
@@ -31,7 +30,7 @@ export const AlbumListSection = ({
   submitCreateAlbum,
 }: AlbumListSectionProps) => {
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const { isTargetUnseen } = useInAppNotification();
+  const { isAlbumUnseen } = useUnseenNotifications();
 
   const closeCreate = () => {
     setCreateModalOpen(false);
@@ -79,7 +78,7 @@ export const AlbumListSection = ({
               selectionActive={false}
               columnCounts={ALBUM_LIST_COLUMNS}
               renderItem={(album) => (
-                <AlbumTile album={album} hasUnseen={isTargetUnseen(EntityType.album, album.id)} />
+                <AlbumTile album={album} hasUnseen={isAlbumUnseen(album.id)} />
               )}
             />
           </GridWrap>

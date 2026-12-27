@@ -1,0 +1,20 @@
+query ViewerUnseenNotifications {
+  viewer {
+    id
+    inAppNotifications {
+      unseen {
+        id
+        kind
+        comment {
+          id
+        }
+        mediaItem {
+          id
+        }
+        album {
+          id
+        }
+      }
+    }
+  }
+}

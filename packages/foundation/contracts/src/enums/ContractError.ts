@@ -414,6 +414,13 @@ const contractErrorInput = {
     area: ErrorArea.comment,
     retryable: false,
   },
+  InvalidCommentTarget: {
+    code: 'INVALID_COMMENT_TARGET',
+    display: 'Invalid comment target',
+    category: ErrorCategory.domain,
+    area: ErrorArea.comment,
+    retryable: false,
+  },
   CanNotDeleteComment: {
     code: 'CAN_NOT_DELETE_COMMENT',
     display: 'Can not delete comment',
